@@ -51,12 +51,12 @@ export const supabaseAdmin = (() => {
 })();
 
 /**
- * Returns a Supabase client. If an Authorization header is provided,
- * it returns a client that forwards the user's token so Row Level Security (RLS) policies work.
+ * Returns a user-scoped Supabase client that forwards the caller's Authorization
+ * header so Row Level Security (RLS) policies apply. Throws if authHeader is missing.
  */
 export const getSupabaseClient = (authHeader?: string) => {
-  if (!authHeader) {
-    return supabaseAdmin;
+  if (!authHeader || !authHeader.trim()) {
+    throw new Error('Authorization header is required to create a user-scoped Supabase client.');
   }
   return createClient(supabaseUrl, supabaseAnonKey, {
     auth: {
