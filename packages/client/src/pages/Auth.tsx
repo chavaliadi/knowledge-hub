@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, ShieldAlert, Lock, Mail, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { BookOpen, ShieldAlert, CheckCircle2, Lock, Mail, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { supabase } from '../lib/supabase.ts';
 
 export default function Auth() {
@@ -8,13 +8,15 @@ export default function Auth() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSuccessMessage('');
 
-    if (!email.trim() || !password.trim()) {
+    if (!email.trim() || password.length === 0) {
       setError('Please fill in all fields.');
       return;
     }
@@ -25,7 +27,7 @@ export default function Auth() {
         // Sign in using Supabase client SDK
         const { error: signInError } = await supabase.auth.signInWithPassword({
           email: email.trim(),
-          password: password.trim(),
+          password,
         });
         if (signInError) {
           throw signInError;
@@ -34,12 +36,12 @@ export default function Auth() {
         // Sign up using Supabase client SDK
         const { error: signUpError } = await supabase.auth.signUp({
           email: email.trim(),
-          password: password.trim(),
+          password,
         });
         if (signUpError) {
           throw signUpError;
         }
-        alert('Registration successful! Please check your email inbox if verification is enabled.');
+        setSuccessMessage('Registration successful! Please check your email inbox if verification is enabled.');
       }
     } catch (err: any) {
       setError(err.message || 'Authentication failed. Please try again.');
@@ -70,7 +72,7 @@ export default function Auth() {
           {/* Tab selector */}
           <div className="flex border-b border-brand-border/40 pb-4 mb-6">
             <button
-              onClick={() => { setIsLogin(true); setError(''); }}
+              onClick={() => { setIsLogin(true); setError(''); setSuccessMessage(''); }}
               className={`flex-1 text-center pb-2 text-sm font-semibold border-b-2 transition-all select-none
                 ${isLogin 
                   ? 'border-brand-accent text-brand-textMain' 
@@ -81,7 +83,7 @@ export default function Auth() {
               Sign In
             </button>
             <button
-              onClick={() => { setIsLogin(false); setError(''); }}
+              onClick={() => { setIsLogin(false); setError(''); setSuccessMessage(''); }}
               className={`flex-1 text-center pb-2 text-sm font-semibold border-b-2 transition-all select-none
                 ${!isLogin 
                   ? 'border-brand-accent text-brand-textMain' 
@@ -98,6 +100,13 @@ export default function Auth() {
               <div className="flex items-center gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-400 font-medium">
                 <ShieldAlert size={14} className="shrink-0" />
                 <span>{error}</span>
+              </div>
+            )}
+
+            {successMessage && (
+              <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 font-medium">
+                <CheckCircle2 size={14} className="shrink-0" />
+                <span>{successMessage}</span>
               </div>
             )}
 
