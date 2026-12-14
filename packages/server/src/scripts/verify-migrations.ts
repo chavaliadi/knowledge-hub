@@ -4,12 +4,15 @@
  * Uses the Supabase JS client (service role key) to probe for every table,
  * column, and RPC function that the schema_v*.sql files create.
  *
+ * Fails loudly on HTTP, network, auth, or non-JSON (e.g. Cloudflare HTML) errors.
+ * Only a genuine 2xx PostgREST success response counts as OK.
+ *
  * Usage:
- *   bun run scripts/verify-migrations.ts
+ *   bun run src/scripts/verify-migrations.ts
  *
  * Exit codes:
  *   0 — All migrations verified
- *   1 — One or more migrations are missing
+ *   1 — One or more migrations are missing, or Supabase could not be reached
  */
 import { createClient } from '@supabase/supabase-js';
 import '../lib/env';
@@ -32,26 +35,68 @@ interface CheckResult {
   exists: boolean;
 }
 
+const MISSING_CODES = new Set([
+  '42P01',    // undefined_table
+  '42703',    // undefined_column
+  '42883',    // undefined_function
+  'PGRST202', // schema cache missing RPC
+  'PGRST204', // schema cache missing column
+  'PGRST205', // schema cache missing table
+]);
+
+function assertNotTransportOrHtmlError(
+  probeLabel: string,
+  status: number,
+  error: { message?: string; code?: string; details?: string } | null
+): void {
+  if (!error) {
+    if (status < 200 || status >= 300) {
+      throw new Error(`Unexpected HTTP status ${status} while checking ${probeLabel}`);
+    }
+    return;
+  }
+
+  const msg = error.message || '';
+  const code = error.code || '';
+  const isHtml = /<!doctype|<html/i.test(msg);
+
+  if (isHtml) {
+    throw new Error(
+      `Supabase returned a non-JSON HTML error (HTTP ${status || 'unknown'}) while checking ${probeLabel}. Check if the Supabase project is paused/hibernating or unreachable.`
+    );
+  }
+
+  const isMissingSchemaObject =
+    MISSING_CODES.has(code) ||
+    /does not exist|could not find the (table|function|column)/i.test(msg);
+
+  if (!isMissingSchemaObject) {
+    throw new Error(
+      `Database check failed for ${probeLabel} (HTTP ${status || 'network'}, code=${code || 'none'}): ${msg.slice(0, 200)}`
+    );
+  }
+}
+
 async function checkTable(name: string): Promise<boolean> {
   // Use select('*') not select('id') — some tables (e.g. entry_tags) have no 'id' column
-  const { error } = await supabase.from(name).select('*').limit(0);
-  if (!error) return true;
-  // "relation does not exist" means table is missing
-  if (error.message.includes('does not exist') || error.code === '42P01') return false;
-  // Other errors (RLS, permission) — table likely exists
-  return true;
+  const { error, status } = await supabase.from(name).select('*').limit(0);
+  if (!error && status >= 200 && status < 300) return true;
+  assertNotTransportOrHtmlError(`table:${name}`, status, error);
+  return false;
 }
 
 async function checkColumn(table: string, col: string): Promise<boolean> {
-  const { error } = await supabase.from(table).select(col).limit(0);
-  return !error;
+  const { error, status } = await supabase.from(table).select(col).limit(0);
+  if (!error && status >= 200 && status < 300) return true;
+  assertNotTransportOrHtmlError(`column:${table}.${col}`, status, error);
+  return false;
 }
 
 async function checkRpc(name: string, args: Record<string, any>): Promise<boolean> {
-  const { error } = await supabase.rpc(name, args);
-  if (!error) return true;
-  if (error.message.includes('does not exist') || error.code === '42883') return false;
-  return true; // Other errors mean function exists
+  const { error, status } = await supabase.rpc(name, args);
+  if (!error && status >= 200 && status < 300) return true;
+  assertNotTransportOrHtmlError(`rpc:${name}`, status, error);
+  return false;
 }
 
 async function verify() {
@@ -105,7 +150,7 @@ async function verify() {
   console.log('╔══════════════════════════════════════════════════════╗');
   console.log('║      KnowledgeHub Database Migration Status         ║');
   console.log('╠══════════════════════════════════════════════════════╣');
-  
+
   let allOk = true;
   let currentMigration = '';
   for (const r of results) {
@@ -130,7 +175,7 @@ async function verify() {
   process.exit(allOk ? 0 : 1);
 }
 
-verify().catch(err => {
-  console.error('Verification failed:', err);
+verify().catch((err: any) => {
+  console.error('❌ Verification failed:', err?.message || err);
   process.exit(1);
 });
