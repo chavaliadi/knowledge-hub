@@ -554,24 +554,23 @@ bun install
 ```
 
 ### 4. Configure Environmental Keys
-Create a `.env` file in the **root directory**:
+Copy [.env.example](.env.example) to `.env` in the **root directory** (`cp .env.example .env`); both the server and the client read the root `.env` (`packages/client/vite.config.ts` sets `envDir: '../../'`).
+If `packages/server/.env` is also present, it takes priority for the server (`packages/server/src/lib/env.ts` searches `process.cwd()` first with `override: true`), so either keep both files in sync or use only the root `.env`.
 ```env
 # Backend Keys
 SUPABASE_URL=https://your-supabase-project.supabase.co
 SUPABASE_ANON_KEY=your-supabase-public-anon-key
 SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key  # Required for admin/reindexer scripts to bypass RLS. Throws loudly if missing.
 PORT=3000
+CLIENT_URL=http://localhost:5173
 GEMINI_API_KEY=your-google-gemini-developer-api-key
 GROQ_API_KEY=your-groq-api-key                            # Fallback provider key
 
 # Frontend Client Keys
 VITE_SUPABASE_URL=https://your-supabase-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-supabase-public-anon-key
+VITE_API_URL=http://localhost:3000
 ```
-
-> **Note:** Also create `packages/client/.env` (see [packages/client/.env.example](packages/client/.env.example)) with `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_API_URL=http://localhost:3000`.
-> By default Vite does not read the repository root `.env` unless `envDir` is configured.
-> Keeping `packages/client/.env` populated ensures client builds and dev servers always resolve the public Supabase credentials.
 
 ---
 
