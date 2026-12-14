@@ -655,3 +655,13 @@ Automated verification runs on every push and pull request via GitHub Actions ([
 3. Click **Load unpacked** (top-left).
 4. Select the folder `/packages/clipper-extension`.
 5. Open your local frontend client (`http://localhost:5173`) and sign in; the extension will automatically connect to your session token for Single Sign-On (SSO) and fetch tags/collections.
+
+---
+
+## Project Blueprint Archive
+
+Selected pages from the initial project blueprint document:
+
+* [Blueprint Overview](docs/images/blueprint-overview.webp)
+* [Tech Stack Rationale](docs/images/blueprint-stack.webp)
+* [Seven-Day Build Plan](docs/images/blueprint-build-plan.webp)

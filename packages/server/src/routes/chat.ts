@@ -22,51 +22,6 @@ import type { SupportedGroqModel } from '../lib/llm';
  */
 const GROQ_STREAM_MODEL: SupportedGroqModel = 'openai/gpt-oss-120b';
 
-// Hybrid search / reranking helper
-const rerankCandidates = (
-  candidates: any[],
-  query: string
-): any[] => {
-  const queryWords = query.toLowerCase().match(/\w+/g) || [];
-  
-  const scored = candidates.map((item) => {
-    let score = item.similarity || 0;
-
-    // 1. Title match boost (+0.2 per word)
-    const title = (item.title || '').toLowerCase();
-    queryWords.forEach((word) => {
-      if (title.includes(word)) {
-        score += 0.2;
-      }
-    });
-
-    // 2. Content match boost (+0.05 per word)
-    const content = (item.content || '').toLowerCase();
-    queryWords.forEach((word) => {
-      if (content.includes(word)) {
-        score += 0.05;
-      }
-    });
-
-    // 3. Tag match boost (+0.1 per tag match)
-    if (item.tags && Array.isArray(item.tags)) {
-      item.tags.forEach((tag: any) => {
-        const tagName = (tag.name || '').toLowerCase();
-        queryWords.forEach((word) => {
-          if (tagName === word) {
-            score += 0.1;
-          }
-        });
-      });
-    }
-
-    return { ...item, rerankScore: score };
-  });
-
-  // Sort descending by rerank score
-  return scored.sort((a, b) => b.rerankScore - a.rerankScore);
-};
-
 // POST /chat - RAG endpoint returning SSE stream of response
 router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const t0 = Date.now();
