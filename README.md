@@ -569,6 +569,10 @@ VITE_SUPABASE_URL=https://your-supabase-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-supabase-public-anon-key
 ```
 
+> **Note:** Also create `packages/client/.env` (see [packages/client/.env.example](packages/client/.env.example)) with `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_API_URL=http://localhost:3000`.
+> By default Vite does not read the repository root `.env` unless `envDir` is configured.
+> Keeping `packages/client/.env` populated ensures client builds and dev servers always resolve the public Supabase credentials.
+
 ---
 
 ## 🏃 Running the Project
