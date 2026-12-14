@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { BookOpen, ShieldAlert, Lock, Mail, ArrowRight } from 'lucide-react';
+import { BookOpen, ShieldAlert, Lock, Mail, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { supabase } from '../lib/supabase.ts';
 
 export default function Auth() {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -125,12 +126,21 @@ export default function Auth() {
                   <Lock size={15} />
                 </span>
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={isLogin ? 'current-password' : 'new-password'}
                   placeholder="••••••••"
-                  className="block w-full pl-10 pr-3 py-2.5 bg-brand-dark border border-brand-border rounded-xl text-sm text-brand-textMain placeholder-brand-textMuted/40 focus:outline-none focus:border-brand-accent/50 focus:bg-brand-dark/80 transition-all font-medium"
+                  className="block w-full pl-10 pr-10 py-2.5 bg-brand-dark border border-brand-border rounded-xl text-sm text-brand-textMain placeholder-brand-textMuted/40 focus:outline-none focus:border-brand-accent/50 focus:bg-brand-dark/80 transition-all font-medium"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-brand-textMuted hover:text-brand-textMain transition-colors"
+                >
+                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
               </div>
             </div>
 
