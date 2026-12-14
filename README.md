@@ -1,6 +1,6 @@
 # 🧠 KnowledgeHub
 
-KnowledgeHub is a premium, developer-focused, AI-powered personal knowledge base and bookmark manager. It is designed to act as a secondary brain for engineers, helping to organize notes, code snippets, bookmarks, project ideas, and raw files (like PDFs and images). It features concept-based semantic search, automated AI summary and tag generation, and a real-time conversational RAG (Retrieval-Augmented Generation) chat assistant.
+KnowledgeHub is a developer-focused, AI-powered personal knowledge base and bookmark manager. It is designed to act as a secondary brain for engineers, helping to organize notes, code snippets, bookmarks, project ideas, and raw files (like PDFs and images). It features semantic search, automated AI summary and tag generation, and a real-time conversational RAG (Retrieval-Augmented Generation) chat assistant.
 
 ---
 
@@ -11,11 +11,11 @@ KnowledgeHub is a premium, developer-focused, AI-powered personal knowledge base
   * **Image OCR / Diagram Transcription**: Google's Gemini-2.5-Flash API performs OCR on screenshots or diagrams (like database schemas or system architecture charts) and appends the description directly to the search vector.
   * **Local PDF Text Extraction**: Reads contents of uploaded PDFs locally via `pdf-parse` to maintain privacy and offline indexability.
   * **Interactive Document Views**: Built-in full-screen image lightboxes and embedded inline frame PDF reader pages.
-* **Chunk-Level Indexing (V3)**: Documents and attachment OCR texts are split into overlapping semantic chunks (1000 characters, 200 overlap) recursively rather than embedding whole files. This prevents vector dilution and guarantees precise retrieval focus.
-* **Hybrid Search & Reciprocal Rank Fusion (V3)**: Search queries retrieve matches from both pgvector chunk cosine similarity and PostgreSQL full-text keyword searches, merging their rankings using a **Reciprocal Rank Fusion (RRF)** ranking formula ($k=60$).
-* **Cross-Encoder Neural Reranking (V3)**: The SSE RAG chat pipeline retrieves a broad pool of candidates, reranks them locally using a CPU-friendly, fast ONNX model (`Xenova/bge-reranker-base`), and selects the top 5 highest-relevance passages.
-* **Interactive Knowledge Concept Graph (V3)**: Ingested documents are analyzed via Gemini to extract relationships (`depends_on`, `implements`, `relates_to`, `alternative_to`) to other entries. Rendered as a zero-dependency, physics-simulated, drag-and-zoom SVG interactive concept network on the frontend.
-* **SSE Conversational RAG Chat & Fallover**: Chat with your files! Retrieves relevant documents, reranks matches, feeds clean system prompts to Gemini-2.5-Flash, and streams Markdown-compatible answers using Server-Sent Events (SSE). If Gemini fails or hits rate limits, it transparently triggers a failover stream via Groq.
+* **Chunk-Level Indexing (V3)**: Documents and attachment OCR texts are split into overlapping semantic chunks (1000 characters, 200 overlap) recursively rather than embedding whole files. This avoids whole-document vector dilution for longer notes and PDFs.
+* **Hybrid Search & Reciprocal Rank Fusion (V3)**: Search queries retrieve matches from both pgvector chunk cosine similarity and case-insensitive `ILIKE` substring matching (with JS title/content weighting), merging their rankings using a **Reciprocal Rank Fusion (RRF)** ranking formula ($k=60$). Real PostgreSQL `tsvector` + GIN full-text search is planned to replace `ILIKE`.
+* **Cross-Encoder Neural Reranking (V3)**: The SSE RAG chat pipeline retrieves a broad pool of candidates, reranks them locally using a CPU-friendly ONNX model (`Xenova/bge-reranker-base`), and selects the top 5 highest-relevance passages.
+* **Interactive Knowledge Concept Graph (V3)**: Ingested documents are analyzed via Gemini to extract relationships (`depends_on`, `implements`, `relates_to`, `alternative_to`) to other entries. Rendered as a custom physics-simulated, drag-and-zoom SVG interactive concept network on the frontend.
+* **SSE Conversational RAG Chat & Failover**: Chat with your files. Retrieves relevant documents, reranks matches, feeds system prompts to Gemini-2.5-Flash, and streams answers using Server-Sent Events (SSE). If Gemini fails or hits rate limits before the stream starts, it falls back to Groq (mid-stream failures truncate the response).
 * **Resilient Multi-Provider LLM Layer**: Text generation tasks automatically fall back from Gemini-2.5-Flash to Groq (`openai/gpt-oss-120b`) on transient rate limits (429) or server errors (5xx). Client/config errors (400/403) are thrown directly. Spatial vector calculations remain locked to `gemini-embedding-001` to prevent database index poisoning.
 * **Browser Clipper Extension with Tag & Collection support**: Save active tab titles, URLs, selected page text, or custom notes in one click. Discovers active local client JSON Web Tokens (JWT) for instant single sign-on (SSO), loads tags/collections dynamically from the backend, and saves folders and labels at capturing time.
 * **Related Entry Discovery (V2)**: Automatically finds and displays similar entries in the detail pane based on vector cosine similarity (using a tuned threshold of `0.75`).
@@ -30,8 +30,8 @@ KnowledgeHub is a premium, developer-focused, AI-powered personal knowledge base
 
 Why is KnowledgeHub built with this specific stack?
 
-1. **Bun Runtime**: Bun replaces Node.js to offer significantly faster startup times, native TypeScript compilation out of the box, and a highly optimized package manager. This guarantees rapid API responses and ultra-fast hot reloading.
-2. **Supabase & PostgreSQL**: Provides a enterprise-grade relational database coupled with Row-Level Security (RLS) policies. Using Supabase's native Go/JS client handles authentication flows and bucket storage securely, removing the need for a separate IAM service.
+1. **Bun Runtime**: Bun replaces Node.js to offer fast startup times, native TypeScript execution out of the box, and a built-in package manager and test runner.
+2. **Supabase & PostgreSQL**: Provides a managed relational PostgreSQL database coupled with Row-Level Security (RLS) policies. Using Supabase's client SDK handles authentication flows and bucket storage without a separate IAM service.
 3. **pgvector extension**: Enables high-dimensional vector search natively inside PostgreSQL. We calculate similarity scores using standard SQL queries, avoiding the maintenance overhead, latency, and synchronization issues of external vector databases.
 4. **Google Gemini-2.5-Flash & Groq GPT-OSS Failover**: Primary generation runs on Gemini 2.5 Flash for high context capability and markdown structure. If Gemini errors out or hits limits, text tasks transparently failover to Groq (`openai/gpt-oss-120b`) to maximize backend availability.
 5. **React, Tailwind CSS & Glassmorphism styling**: Tailored for developer ergonomics. Features custom animations, smooth transitions, card elevation, and glowing dark-mode indicators representing search similarity.
@@ -253,7 +253,7 @@ sequenceDiagram
         Server-->>Client: Return newly generated report JSON (200 OK)
     end
     deactivate Server
-    Client-->>User: Render interactive metrics, radar chart & recommendation cards
+    Client-->>User: Render health gauge, domain bars & recommendation cards
     deactivate Client
 ```
 
@@ -458,11 +458,11 @@ The **Knowledge Health Score** is calculated out of 100 based on four primary me
 │   │   │   │   ├── api.ts                 # Main REST communication wrapper
 │   │   │   │   ├── supabase.ts            # Client Supabase configuration
 │   │   │   │   └── types.ts               # TS Interfaces
-│   │   │   └── pages
-│   │   │       ├── Auth.tsx               # Login & Registration Page
-│   │   │       ├── Dashboard.tsx          # Main Application Dashboard
-│   │   │       ├── IntelligenceDashboard.tsx # V2 Analytics view: radar scores, suggestions list
-│   │   │       └── GraphView.tsx          # V3 Interactive force-directed knowledge graph page
+│   │       │   └── pages
+│   │       │       ├── Auth.tsx               # Login & Registration Page
+│   │       │       ├── Dashboard.tsx          # Main Application Dashboard
+│   │       │       ├── IntelligenceDashboard.tsx # V2 Analytics view: health score, domain bars, suggestions
+│   │       │       └── GraphView.tsx          # V3 Interactive force-directed knowledge graph page
 │   │   └── index.html
 │   ├── server                             # Express Server + TypeScript
 │   │   ├── index.ts                       # Server bootstrapping and routing entries
@@ -645,9 +645,9 @@ A suite of validation scripts is available to test core features and regressions
 
 ### Continuous Integration
 Automated verification runs on every push and pull request via GitHub Actions ([.github/workflows/test.yml](.github/workflows/test.yml)):
-* **Workspace Typecheck**: Validates clean TypeScript compilation across client and server packages (`bun run typecheck`).
-* **Unit and Regression Test Suite**: Automatically executes `test:duplicate`, `test:failover`, `test:attachments`, `test:health`, `test:clipper`, `test:rls`, and `test:ingestion`.
-* **RAG Chat Ingestion Guard**: The `test:chat` step runs in CI but automatically skips execution without making live network calls when Supabase or Gemini API secrets are absent in GitHub runner environments.
+* **Workspace Typecheck**: Validates TypeScript compilation across client and server packages (`bun run typecheck`).
+* **Unit and Regression Test Suite**: Executes `test:duplicate`, `test:failover`, `test:attachments`, `test:health`, `test:clipper`, `test:rls`, `test:ingestion`, and `test:chat`.
+* **CI Environment Limitations**: Offline unit tests (`test:attachments`, `test:health`, `test:clipper`) always run in GitHub Actions. Tests that require API keys or a live Supabase database (`test:duplicate`, `test:failover`, `test:rls`, `test:ingestion`, `test:chat`) automatically skip when secrets or database connectivity are absent in the GitHub runner environment.
 
 ### Deploying the Chrome Extension
 1. Open Google Chrome and go to `chrome://extensions/`.

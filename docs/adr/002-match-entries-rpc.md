@@ -22,10 +22,11 @@ KnowledgeHub implements similarity searching across three distinct features: sem
   - Unified blast radius: any edit or optimization to the `match_entries` database signature risks breaking all three features at once.
 
 ## Decision
-We chose **Option B (Shared Generic `match_entries` RPC)**. It is invoked across all three call sites in the Express routes:
-1. `search.ts` (AI Search Mode, threshold: `0.1`, filters applied)
-2. `entries.ts` (Related Entries, threshold: `0.75`, self-filtering)
-3. `entries.ts` (Duplicate check before save, threshold: `0.92`, limit: 1)
+We chose **Option B (Shared Generic `match_entries` RPC)** for entry-level similarity. As of V3, `search.ts` uses chunk-level retrieval (`match_chunks` on `entry_chunks`), while `match_entries` remains the RPC for entry-level features:
+1. `entries.ts` (Related Entries, threshold: `0.75`, self-filtering)
+2. `entries.ts` (Duplicate check before save, threshold: `0.92`, limit: 1)
+
+*(Historical note: prior to V3, `search.ts` also invoked `match_entries` directly; it was superseded by `match_chunks` in `schema_v7.sql`.)*
 
 ## Trade-offs
 * Any database-level schema migrations changing the signature of `match_entries` require comprehensive testing against search, related entries, and duplicate checks. We trade modular isolation for code reuse and database simplicity.
