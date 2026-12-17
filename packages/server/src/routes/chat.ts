@@ -14,18 +14,15 @@ import { ragChatPromptTemplate } from '../lib/prompts';
 import { formatSseData, sendSseError } from '../lib/sse';
 
 const router = Router();
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 
 import type { SupportedGroqModel } from '../lib/llm';
 
 /**
- * Stable Groq model ID for streaming fallback.
+ * Stable Groq model ID for primary streaming chat.
  * Using openai/gpt-oss-120b (GA) — verified against Groq's live model list.
- * Note: The SSE failover below only covers pre-stream failures (Gemini returns non-2xx
- * before any data is read). Mid-stream failures (Gemini 429 after partial tokens are
- * already sent to the client) are not recoverable — the user will see a truncated
- * response. This is a known limitation; full mid-stream recovery would require
- * buffering the entire response before flushing, which defeats streaming latency.
+ * Note: The SSE failover below only covers pre-stream failures (Groq returns non-2xx
+ * before any data is read). Mid-stream failures (after partial tokens are already sent
+ * to the client) are not recoverable — the user will see a truncated response.
  */
 const GROQ_STREAM_MODEL: SupportedGroqModel = 'openai/gpt-oss-120b';
 
@@ -40,8 +37,12 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
     return;
   }
 
-  if (!GEMINI_API_KEY) {
-    res.status(500).json({ error: 'GEMINI_API_KEY is not defined in server environment variables.' });
+  const groqKey = process.env.GROQ_API_KEY || '';
+  const geminiKey = process.env.GEMINI_API_KEY || '';
+  if (!groqKey && !geminiKey) {
+    res.status(500).json({
+      error: 'No LLM provider is configured. Set GROQ_API_KEY and/or GEMINI_API_KEY.',
+    });
     return;
   }
 
@@ -199,86 +200,147 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
     });
     const systemPrompt = (formattedPromptMessages[0]?.content as string) || '';
 
-    // 5. Call Gemini stream API with fallback to Groq
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse&key=${GEMINI_API_KEY}`;
-    
-    const requestBody = {
-      contents: [
-        {
-          role: 'user',
-          parts: [{ text: message }]
-        }
-      ],
-      systemInstruction: {
-        parts: [{ text: systemPrompt }]
-      }
-    };
+    // 5. Stream via Groq (primary) with pre-stream fallback to Gemini 2.5 Flash
+    let groqResponse: globalThis.Response | null = null;
+    let useGemini = false;
+    let groqAttempted = false;
 
-    let useGroq = false;
-    let geminiResponse: globalThis.Response | null = null;
-
-    if (GEMINI_API_KEY) {
-      try {
-        geminiResponse = await fetch(geminiUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(requestBody)
-        });
-        if (!geminiResponse.ok) {
-          console.warn(`Gemini stream API returned non-200 status (${geminiResponse.status}). Triggering failover to Groq...`);
-          useGroq = true;
-        }
-      } catch (err: any) {
-        console.error('Gemini stream API request failed, triggering failover to Groq:', err.message || err);
-        useGroq = true;
-      }
-    } else {
-      useGroq = true;
-    }
-
-    if (useGroq) {
-      const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
-      if (!GROQ_API_KEY) {
-        sendSseError(res, 'Both Gemini and Groq (fallback) providers are unconfigured or failed.');
-        return;
-      }
-
-      console.log('Chat Route: Falling back to Groq completions stream...');
+    if (groqKey) {
+      groqAttempted = true;
       const groqUrl = 'https://api.groq.com/openai/v1/chat/completions';
-      
       const groqBody = {
         model: GROQ_STREAM_MODEL,
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: message }
+          { role: 'user', content: message },
         ],
         temperature: 0.2,
-        stream: true
+        stream: true,
       };
 
-      const groqResponse = await fetch(groqUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${GROQ_API_KEY}`
-        },
-        body: JSON.stringify(groqBody)
-      });
+      try {
+        groqResponse = await fetch(groqUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${groqKey}`,
+          },
+          body: JSON.stringify(groqBody),
+        });
 
-      if (!groqResponse.ok) {
-        const errorText = await groqResponse.text();
-        console.error(`Groq stream API failed: ${groqResponse.status} - ${errorText}`);
-        sendSseError(res, 'Groq failover service communication error.');
+        if (!groqResponse.ok) {
+          const status = groqResponse.status;
+          const errorText = await groqResponse.text();
+          if (status === 400 || status === 403) {
+            console.error(`Groq client error in chat stream (HTTP ${status}): ${errorText}`);
+            sendSseError(res, `Groq client error (HTTP ${status}).`);
+            return;
+          }
+          console.warn(
+            `Groq stream API returned HTTP ${status}. Falling back to Gemini pre-stream...`
+          );
+          useGemini = true;
+        }
+      } catch (err: any) {
+        console.error('Groq stream API request failed; falling back to Gemini:', err?.message || err);
+        useGemini = true;
+      }
+    } else {
+      useGemini = true;
+    }
+
+    if (useGemini) {
+      if (!geminiKey) {
+        sendSseError(res, 'Groq stream failed and GEMINI_API_KEY fallback is not configured.');
         return;
       }
 
-      if (!groqResponse.body) {
+      console.log(
+        `Chat SSE: Streaming via Gemini (${groqAttempted ? 'fallback' : 'primary'}, gemini-2.5-flash).`
+      );
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse&key=${geminiKey}`;
+      const requestBody = {
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: message }],
+          },
+        ],
+        systemInstruction: {
+          parts: [{ text: systemPrompt }],
+        },
+      };
+
+      const geminiResponse = await fetch(geminiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(requestBody),
+      });
+
+      if (!geminiResponse.ok) {
+        const errorText = await geminiResponse.text();
+        console.error(`Gemini stream API failed: ${geminiResponse.status} - ${errorText}`);
+        sendSseError(res, `LLM stream failed (HTTP ${geminiResponse.status}).`);
+        return;
+      }
+
+      if (!geminiResponse.body) {
+        sendSseError(res, 'Gemini response body stream is missing.');
+        return;
+      }
+
+      const reader = geminiResponse.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const jsonStr = line.slice(6).trim();
+            if (jsonStr) {
+              try {
+                const parsedData = JSON.parse(jsonStr);
+                const textChunk = parsedData.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                if (textChunk) {
+                  if (!firstTokenLogged) {
+                    console.log(`Chat SSE (Gemini) - Time to first token chunk: ${Date.now() - t0}ms`);
+                    firstTokenLogged = true;
+                  }
+                  res.write(formatSseData({ text: textChunk }));
+                }
+              } catch {
+                // Ignore parser issues
+              }
+            }
+          }
+        }
+      }
+
+      if (buffer && buffer.startsWith('data: ')) {
+        const jsonStr = buffer.slice(6).trim();
+        try {
+          const parsedData = JSON.parse(jsonStr);
+          const textChunk = parsedData.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (textChunk) {
+            firstTokenLogged = true;
+            res.write(formatSseData({ text: textChunk }));
+          }
+        } catch {}
+      }
+    } else {
+      if (!groqResponse || !groqResponse.body) {
         sendSseError(res, 'Groq response body stream is missing.');
         return;
       }
 
+      console.log(`Chat SSE: Streaming via Groq (primary, ${GROQ_STREAM_MODEL}).`);
       const reader = groqResponse.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
@@ -289,7 +351,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
 
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split('\n');
-        buffer = lines.pop() || ''; // Keep partial line in buffer
+        buffer = lines.pop() || '';
 
         for (const line of lines) {
           const cleanedLine = line.trim();
@@ -309,64 +371,12 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
                   }
                   res.write(formatSseData({ text: textChunk }));
                 }
-              } catch (err) {
+              } catch {
                 // Ignore parsing errors
               }
             }
           }
         }
-      }
-    } else {
-      if (!geminiResponse || !geminiResponse.body) {
-        sendSseError(res, 'Gemini response body stream is missing.');
-        return;
-      }
-
-      const reader = geminiResponse.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || ''; // Keep partial line in buffer
-
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            const jsonStr = line.slice(6).trim();
-            if (jsonStr) {
-              try {
-                const parsedData = JSON.parse(jsonStr);
-                const textChunk = parsedData.candidates?.[0]?.content?.parts?.[0]?.text || '';
-                if (textChunk) {
-                  if (!firstTokenLogged) {
-                    console.log(`Chat SSE (Gemini) - Time to first token chunk: ${Date.now() - t0}ms`);
-                    firstTokenLogged = true;
-                  }
-                  res.write(formatSseData({ text: textChunk }));
-                }
-              } catch (err) {
-                // Ignore parser issues
-              }
-            }
-          }
-        }
-      }
-
-      // Flush any remaining buffer if applicable
-      if (buffer && buffer.startsWith('data: ')) {
-        const jsonStr = buffer.slice(6).trim();
-        try {
-          const parsedData = JSON.parse(jsonStr);
-          const textChunk = parsedData.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          if (textChunk) {
-            firstTokenLogged = true;
-            res.write(formatSseData({ text: textChunk }));
-          }
-        } catch (err) {}
       }
     }
 
