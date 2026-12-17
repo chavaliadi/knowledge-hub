@@ -106,6 +106,9 @@ export default function IntelligenceDashboard() {
   if (!report) return null;
 
   const band = getScoreBand(report.overall_score);
+  const validTopics = Array.isArray(report.missing_topics)
+    ? report.missing_topics.filter((t) => typeof t?.name === 'string' && t.name.trim().length > 0)
+    : [];
 
   return (
     <div className="p-4 md:p-8 space-y-6 max-w-5xl mx-auto select-none animate-in fade-in duration-300">
@@ -230,16 +233,16 @@ export default function IntelligenceDashboard() {
           </div>
 
           <div className="space-y-3">
-            {report.missing_topics.length === 0 ? (
-              <div className="text-xs text-brand-textMuted/40 italic p-2 text-center">
-                All domain records are fully aligned. No suggestions available.
+            {validTopics.length === 0 ? (
+              <div className="text-xs text-brand-textMuted/75 italic p-3 text-center rounded-xl bg-brand-dark/30 border border-brand-border/30">
+                AI suggestions unavailable right now. Try Refresh Analysis.
               </div>
             ) : (
-              report.missing_topics.map((topic, idx) => {
+              validTopics.map((topic, idx) => {
                 const isActive = activeTopicIndex === idx;
                 return (
                   <div 
-                    key={topic.name}
+                    key={`${topic.name}-${idx}`}
                     className="p-3.5 rounded-xl bg-brand-dark/40 border border-brand-border/40 hover:border-brand-accent/30 transition-all"
                   >
                     <div className="flex items-center justify-between">

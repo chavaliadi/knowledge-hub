@@ -1,11 +1,37 @@
 import './env';
+import { z } from 'zod';
 import { generateTextWithFailover } from './llm';
+import {
+  IntelligenceOutputSchema,
+  LlmOutputValidationError,
+  parseLlmJson,
+} from './intelligenceSchema';
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 
 if (!GEMINI_API_KEY) {
   console.warn('Warning: GEMINI_API_KEY is not defined in environment variables.');
 }
+
+const SummaryAndTagsSchema = z.object({
+  summary: z.string().default(''),
+  tags: z.array(z.string()).default([]),
+});
+
+const DomainsSchema = z.object({
+  domains: z.array(z.string()).default([]),
+});
+
+const SemanticLinksSchema = z.object({
+  links: z
+    .array(
+      z.object({
+        targetId: z.string(),
+        type: z.string(),
+      })
+    )
+    .default([]),
+});
 
 /**
  * Generates a 768-dimensional embedding vector for the provided text
@@ -60,7 +86,7 @@ export async function getEmbedding(text: string): Promise<number[]> {
 }
 
 /**
- * Uses Gemini-1.5-flash with fallback to Groq to generate a one-sentence summary
+ * Uses LLM failover to generate a one-sentence summary
  * and auto-suggest tags for the provided entry details.
  */
 export async function getAISummaryAndTags(
@@ -85,11 +111,11 @@ You MUST return a JSON object with EXACTLY this structure:
 }`;
 
   const responseText = await generateTextWithFailover(prompt, undefined, true);
-  const parsed = JSON.parse(responseText.trim());
+  const parsed = SummaryAndTagsSchema.parse(parseLlmJson(responseText));
   console.log(`LLM [getAISummaryAndTags]: ${Date.now() - t0}ms`);
   return {
-    summary: parsed.summary || '',
-    tags: Array.isArray(parsed.tags) ? parsed.tags.map((t: string) => String(t).trim().toLowerCase()) : [],
+    summary: parsed.summary,
+    tags: parsed.tags.map((t) => t.trim().toLowerCase()).filter(Boolean),
   };
 }
 
@@ -128,12 +154,10 @@ If nothing matches, return:
 
   try {
     const responseText = await generateTextWithFailover(prompt, undefined, true);
-    const parsed = JSON.parse(responseText.trim());
-    if (Array.isArray(parsed.domains)) {
-      const resDomains = parsed.domains.filter((d: string) => FIXED_DOMAINS.includes(d));
-      console.log(`LLM [classifyEntryDomains]: ${Date.now() - t0}ms`);
-      return resDomains;
-    }
+    const parsed = DomainsSchema.parse(parseLlmJson(responseText));
+    const resDomains = parsed.domains.filter((d) => FIXED_DOMAINS.includes(d));
+    console.log(`LLM [classifyEntryDomains]: ${Date.now() - t0}ms`);
+    return resDomains;
   } catch (e) {
     console.error('Failed to parse domain classification response:', e);
   }
@@ -143,10 +167,16 @@ If nothing matches, return:
 
 /**
  * Generates an insight and next topic suggestions from the user's domain analysis data.
+ * Validates output with Zod and retries once on schema/parse failure before throwing.
  */
 export async function generateInsightAndNextTopics(
   domainCounts: Record<string, number>,
-  totalEntries: number
+  totalEntries: number,
+  generateFn: (
+    prompt: string,
+    systemInstruction?: string,
+    responseJson?: boolean
+  ) => Promise<string> = generateTextWithFailover
 ): Promise<{ insight: string; topics: { name: string; rationale: string }[] }> {
   const t0 = Date.now();
   const summaryData = Object.entries(domainCounts)
@@ -161,7 +191,7 @@ Provide:
 1. One short, natural-language, technical summary insight (max 20 words, developer-focused, e.g. "Your database skills are solid, but you could document more of your system design learnings.")
 2. A list of 3 suggested concepts/technologies to study next, matching their domain profile, with a 1-sentence explanation of why it fits.
 
-You MUST respond with a JSON object matching this structure exactly:
+You MUST respond with a JSON object matching this exact structure (use "name" and "rationale" keys):
 {
   "insight": "insight text here",
   "topics": [
@@ -169,13 +199,26 @@ You MUST respond with a JSON object matching this structure exactly:
   ]
 }`;
 
-  const responseText = await generateTextWithFailover(prompt, undefined, true);
-  const parsed = JSON.parse(responseText.trim());
-  console.log(`LLM [generateInsightAndNextTopics]: ${Date.now() - t0}ms`);
-  return {
-    insight: parsed.insight || '',
-    topics: Array.isArray(parsed.topics) ? parsed.topics : []
-  };
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const responseText = await generateFn(prompt, undefined, true);
+    try {
+      const rawJson = parseLlmJson(responseText);
+      const validated = IntelligenceOutputSchema.parse(rawJson);
+      console.log(`LLM [generateInsightAndNextTopics]: ${Date.now() - t0}ms`);
+      return validated;
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 0) {
+        console.warn('LLM [generateInsightAndNextTopics] validation failed, retrying once...');
+      }
+    }
+  }
+
+  const msg = lastErr instanceof Error ? lastErr.message : String(lastErr);
+  throw new LlmOutputValidationError(
+    `Intelligence LLM output failed validation after retry: ${msg}`
+  );
 }
 
 /**
@@ -217,20 +260,17 @@ Only return links that have strong relevance. If no links are relevant, return:
 
   try {
     const responseText = await generateTextWithFailover(prompt, undefined, true);
-    const parsed = JSON.parse(responseText.trim());
-    if (Array.isArray(parsed.links)) {
-      const validLinks = parsed.links.filter((link: any) => 
-        otherEntries.some(e => e.id === link.targetId) &&
+    const parsed = SemanticLinksSchema.parse(parseLlmJson(responseText));
+    const validLinks = parsed.links.filter(
+      (link) =>
+        otherEntries.some((e) => e.id === link.targetId) &&
         ['depends_on', 'implements', 'relates_to', 'alternative_to'].includes(link.type)
-      );
-      console.log(`LLM [extractSemanticLinks]: ${Date.now() - t0}ms`);
-      return validLinks;
-    }
+    );
+    console.log(`LLM [extractSemanticLinks]: ${Date.now() - t0}ms`);
+    return validLinks;
   } catch (e) {
     console.error('Failed to parse semantic links:', e);
   }
   console.log(`LLM [extractSemanticLinks] (failed parse): ${Date.now() - t0}ms`);
   return [];
 }
-
-
