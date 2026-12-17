@@ -3,7 +3,13 @@ import { getSupabaseClient } from '../lib/supabase';
 import type { AuthenticatedRequest } from '../middleware/auth';
 import type { Response } from 'express';
 import { getEmbedding } from '../lib/gemini';
-import { computeRerankScores } from '../lib/reranker';
+import {
+  computeRerankScores,
+  isRerankerEnabled,
+  isRerankerReady,
+  waitForReranker,
+} from '../lib/reranker';
+import { selectTopChunks } from '../lib/rerankSelection';
 import { ragChatPromptTemplate } from '../lib/prompts';
 
 const router = Router();
@@ -112,18 +118,16 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
     const uniqueParentEntries: any[] = [];
 
     if (pool.length > 0) {
-      // 3. Rerank the pool using Cross-Encoder
-      const docTexts = pool.map(c => c.content);
-      const scores = await computeRerankScores(message, docTexts);
-
-      const scoredChunks = pool.map((c, idx) => ({
-        ...c,
-        rerankScore: scores[idx] ?? 0
-      }));
-
-      // Sort descending by rerankScore
-      scoredChunks.sort((a, b) => b.rerankScore - a.rerankScore);
-      const selectedChunks = scoredChunks.slice(0, 5); // Take top 5
+      // 3. Rerank the pool using Cross-Encoder when enabled and ready (never block on download)
+      const { selected: selectedChunks } = await selectTopChunks(pool, {
+        query: message,
+        topK: 5,
+        isEnabled: isRerankerEnabled,
+        isReady: isRerankerReady,
+        waitUntilReady: waitForReranker,
+        scoreDocuments: computeRerankScores,
+        timeoutMs: 3000,
+      });
 
       // Fetch parent entries for selected chunks
       const parentEntryIds = Array.from(new Set(selectedChunks.map(c => c.entry_id)));

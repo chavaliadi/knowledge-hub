@@ -9,7 +9,7 @@ import collectionsRouter from "./src/routes/collections";
 import chatRouter from "./src/routes/chat";
 import intelligenceRouter from "./src/routes/intelligence";
 import graphRouter from "./src/routes/graph";
-import { warmupReranker } from "./src/lib/reranker";
+import { isRerankerEnabled, warmupReranker } from "./src/lib/reranker";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -45,6 +45,10 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 
 app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
-  // Asynchronously warm up the ONNX Cross-Encoder model in the background
-  warmupReranker();
+  // Asynchronously warm up the ONNX Cross-Encoder model in the background when enabled
+  if (isRerankerEnabled()) {
+    warmupReranker();
+  } else {
+    console.log('Reranker Service: Disabled (RERANKER_ENABLED=false); skipping model warmup.');
+  }
 });

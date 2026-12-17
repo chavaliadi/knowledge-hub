@@ -6,6 +6,7 @@
   "scripts": {
     "start": "bun run index.ts",
     "dev": "bun --watch run index.ts",
+    "models:download": "bun run src/scripts/download-models.ts",
     "reindex": "bun run src/scripts/reindex.ts",
     "verify:migrations": "bun run src/scripts/verify-migrations.ts",
     "test:duplicate": "bun run src/scripts/test-duplicate-check.ts",

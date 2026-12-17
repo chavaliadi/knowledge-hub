@@ -563,6 +563,7 @@ SUPABASE_ANON_KEY=your-supabase-public-anon-key
 SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key  # Required for admin/reindexer scripts to bypass RLS. Throws loudly if missing.
 PORT=3000
 CLIENT_URL=http://localhost:5173
+RERANKER_ENABLED=true                                     # Set false to disable local ~279 MB ONNX reranker
 GEMINI_API_KEY=your-google-gemini-developer-api-key
 GROQ_API_KEY=your-groq-api-key                            # Fallback provider key
 
@@ -571,6 +572,13 @@ VITE_SUPABASE_URL=https://your-supabase-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-supabase-public-anon-key
 VITE_API_URL=http://localhost:3000
 ```
+
+### 5. Pre-download Local Reranker Model (Optional)
+RAG chat optionally uses a local CPU ONNX cross-encoder reranker (`Xenova/bge-reranker-base`, ~279 MB). To download it upfront instead of in the background on server start:
+```bash
+bun run models:download
+```
+To disable the local reranker and skip downloading the ~279 MB model (chat will use vector + keyword similarity order directly), set `RERANKER_ENABLED=false` in `.env`.
 
 ---
 
