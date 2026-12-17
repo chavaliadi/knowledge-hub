@@ -11,6 +11,7 @@ import {
 } from '../lib/reranker';
 import { selectTopChunks } from '../lib/rerankSelection';
 import { ragChatPromptTemplate } from '../lib/prompts';
+import { formatSseData, sendSseError } from '../lib/sse';
 
 const router = Router();
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
@@ -44,11 +45,12 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
     return;
   }
 
-  // Set SSE Headers
+  // Set SSE Headers and flush immediately so the client receives headers before retrieval/reranking
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
   res.setHeader('X-Accel-Buffering', 'no'); // Disable proxy buffering for Nginx if deployed
+  res.flushHeaders();
 
   try {
     const supabase = getSupabaseClient(req.headers.authorization);
@@ -59,8 +61,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
       queryEmbedding = await getEmbedding(message);
     } catch (embedErr: any) {
       console.error('Failed to compute chat query embedding:', embedErr.message);
-      res.write(`data: ${JSON.stringify({ error: 'Failed to compute query embedding.' })}\n\n`);
-      res.end();
+      sendSseError(res, 'Failed to compute query embedding.');
       return;
     }
 
@@ -73,8 +74,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
 
     if (rpcError) {
       console.error('RPC match_chunks failed for chat:', rpcError.message);
-      res.write(`data: ${JSON.stringify({ error: `Similarity database search failed: ${rpcError.message}` })}\n\n`);
-      res.end();
+      sendSseError(res, `Similarity database search failed: ${rpcError.message}`);
       return;
     }
 
@@ -138,8 +138,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
 
       if (fetchError) {
         console.error('Failed to populate parent entries for chat:', fetchError.message);
-        res.write(`data: ${JSON.stringify({ error: 'Failed to retrieve populated matches from database.' })}\n\n`);
-        res.end();
+        sendSseError(res, 'Failed to retrieve populated matches from database.');
         return;
       }
 
@@ -180,7 +179,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
       type: entry.type,
       url: entry.url
     }));
-    res.write(`data: ${JSON.stringify({ citations })}\n\n`);
+    res.write(formatSseData({ citations }));
 
     // 4. Construct RAG context prompt using chunk level sources
     let formattedContext = '';
@@ -242,8 +241,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
     if (useGroq) {
       const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
       if (!GROQ_API_KEY) {
-        res.write(`data: ${JSON.stringify({ error: 'Both Gemini and Groq (fallback) providers are unconfigured or failed.' })}\n\n`);
-        res.end();
+        sendSseError(res, 'Both Gemini and Groq (fallback) providers are unconfigured or failed.');
         return;
       }
 
@@ -272,14 +270,12 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
       if (!groqResponse.ok) {
         const errorText = await groqResponse.text();
         console.error(`Groq stream API failed: ${groqResponse.status} - ${errorText}`);
-        res.write(`data: ${JSON.stringify({ error: 'Groq failover service communication error.' })}\n\n`);
-        res.end();
+        sendSseError(res, 'Groq failover service communication error.');
         return;
       }
 
       if (!groqResponse.body) {
-        res.write(`data: ${JSON.stringify({ error: 'Groq response body stream is missing.' })}\n\n`);
-        res.end();
+        sendSseError(res, 'Groq response body stream is missing.');
         return;
       }
 
@@ -311,7 +307,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
                     console.log(`Chat SSE (Groq) - Time to first token chunk: ${Date.now() - t0}ms`);
                     firstTokenLogged = true;
                   }
-                  res.write(`data: ${JSON.stringify({ text: textChunk })}\n\n`);
+                  res.write(formatSseData({ text: textChunk }));
                 }
               } catch (err) {
                 // Ignore parsing errors
@@ -322,8 +318,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
       }
     } else {
       if (!geminiResponse || !geminiResponse.body) {
-        res.write(`data: ${JSON.stringify({ error: 'Gemini response body stream is missing.' })}\n\n`);
-        res.end();
+        sendSseError(res, 'Gemini response body stream is missing.');
         return;
       }
 
@@ -351,7 +346,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
                     console.log(`Chat SSE (Gemini) - Time to first token chunk: ${Date.now() - t0}ms`);
                     firstTokenLogged = true;
                   }
-                  res.write(`data: ${JSON.stringify({ text: textChunk })}\n\n`);
+                  res.write(formatSseData({ text: textChunk }));
                 }
               } catch (err) {
                 // Ignore parser issues
@@ -368,19 +363,26 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
           const parsedData = JSON.parse(jsonStr);
           const textChunk = parsedData.candidates?.[0]?.content?.parts?.[0]?.text || '';
           if (textChunk) {
-            res.write(`data: ${JSON.stringify({ text: textChunk })}\n\n`);
+            firstTokenLogged = true;
+            res.write(formatSseData({ text: textChunk }));
           }
         } catch (err) {}
       }
     }
 
-    res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
-    res.end();
+    if (!firstTokenLogged) {
+      sendSseError(res, 'Model stream ended without generating a response.');
+      return;
+    }
+
+    if (!res.writableEnded) {
+      res.write(formatSseData({ done: true }));
+      res.end();
+    }
   } catch (err: any) {
     console.error('Chat endpoint crashed:', err);
     try {
-      res.write(`data: ${JSON.stringify({ error: 'Internal server error occurred.' })}\n\n`);
-      res.end();
+      sendSseError(res, 'Internal server error occurred.');
     } catch {}
   }
 });

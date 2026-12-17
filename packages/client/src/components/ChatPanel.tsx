@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { MessageSquare, Send, Sparkles, Trash2, X, Loader2, BookOpen } from 'lucide-react';
+import { MessageSquare, Send, Sparkles, Trash2, X, Loader2, BookOpen, RotateCcw } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { api } from '../lib/api';
 import { Entry } from '../lib/types';
@@ -19,6 +19,7 @@ interface Message {
   citations?: Citation[];
   loading?: boolean;
   error?: boolean;
+  retryText?: string;
 }
 
 interface ChatPanelProps {
@@ -26,6 +27,7 @@ interface ChatPanelProps {
 }
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const FIRST_TOKEN_TIMEOUT_MS = 60_000;
 
 export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -40,14 +42,37 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
   const [isGenerating, setIsGenerating] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
+
+  const abortInFlight = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+  };
 
   // Auto scroll to bottom of messages
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  // Abort any in-flight stream when panel closes or unmounts
+  useEffect(() => {
+    if (!isOpen) {
+      abortInFlight();
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    return () => {
+      abortInFlight();
+    };
+  }, []);
+
   const handleClearChat = () => {
     if (confirm('Clear chat history?')) {
+      abortInFlight();
       setMessages([
         {
           id: 'welcome',
@@ -72,8 +97,18 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
   };
 
   const submitMessage = async (messageText: string) => {
-    if (isGenerating) return;
-    setIsGenerating(false); // Reset just in case
+    abortInFlight();
+    const currentReqId = ++requestIdRef.current;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    let timedOut = false;
+    let receivedFirstToken = false;
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, FIRST_TOKEN_TIMEOUT_MS);
+
     setIsGenerating(true);
 
     const userMessage: Message = {
@@ -104,6 +139,7 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
           'Authorization': `Bearer ${token}`,
         },
         body: JSON.stringify({ message: messageText }),
+        signal: controller.signal,
       });
 
       if (!response.ok) {
@@ -118,13 +154,7 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
       const decoder = new TextDecoder();
       let streamText = '';
       let activeCitations: Citation[] = [];
-
-      // Remove loading state on start of streaming data reception
-      setMessages((prev) =>
-        prev.map((msg) =>
-          msg.id === assistantMsgId ? { ...msg, loading: false } : msg
-        )
-      );
+      let streamError = false;
 
       let buffer = '';
       while (true) {
@@ -142,7 +172,7 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
               try {
                 const parsed = JSON.parse(dataStr);
 
-                // Handle initial citations block
+                // Handle initial citations block (keep loading true until first token or error arrives)
                 if (parsed.citations && Array.isArray(parsed.citations)) {
                   activeCitations = parsed.citations;
                   setMessages((prev) =>
@@ -156,11 +186,15 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
 
                 // Handle streaming text chunks
                 if (parsed.text) {
+                  if (!receivedFirstToken) {
+                    receivedFirstToken = true;
+                    window.clearTimeout(timeoutId);
+                  }
                   streamText += parsed.text;
                   setMessages((prev) =>
                     prev.map((msg) =>
                       msg.id === assistantMsgId
-                        ? { ...msg, text: streamText }
+                        ? { ...msg, loading: false, text: streamText }
                         : msg
                     )
                   );
@@ -168,10 +202,18 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
 
                 // Handle error message
                 if (parsed.error) {
+                  streamError = true;
+                  window.clearTimeout(timeoutId);
                   setMessages((prev) =>
                     prev.map((msg) =>
                       msg.id === assistantMsgId
-                        ? { ...msg, text: parsed.error, error: true }
+                        ? {
+                            ...msg,
+                            loading: false,
+                            error: true,
+                            text: parsed.error,
+                            retryText: messageText,
+                          }
                         : msg
                     )
                   );
@@ -183,8 +225,39 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
           }
         }
       }
+
+      if (!receivedFirstToken && !streamError) {
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === assistantMsgId
+              ? {
+                  ...msg,
+                  loading: false,
+                  error: true,
+                  text: 'No response was received from the assistant.',
+                  retryText: messageText,
+                }
+              : msg
+          )
+        );
+      }
     } catch (err: any) {
+      if (err?.name === 'AbortError' && !timedOut) {
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === assistantMsgId && msg.loading
+              ? { ...msg, loading: false, text: 'Request cancelled.' }
+              : msg
+          )
+        );
+        return;
+      }
+
       console.error('SSE streaming error:', err);
+      const errorText = timedOut
+        ? 'Request timed out after 60s waiting for a response. Please try again.'
+        : `An error occurred while generating a response: ${err.message || 'Server connection issue.'}`;
+
       setMessages((prev) =>
         prev.map((msg) =>
           msg.id === assistantMsgId
@@ -192,19 +265,26 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
                 ...msg,
                 loading: false,
                 error: true,
-                text: `An error occurred while generating a response: ${err.message || 'Server connection issue.'}`,
+                text: errorText,
+                retryText: messageText,
               }
             : msg
         )
       );
     } finally {
-      setIsGenerating(false);
+      window.clearTimeout(timeoutId);
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
+      if (requestIdRef.current === currentReqId) {
+        setIsGenerating(false);
+      }
     }
   };
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || isGenerating) return;
+    if (!input.trim()) return;
     const msg = input.trim();
     setInput('');
     submitMessage(msg);
@@ -309,7 +389,19 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
                         <span>Searching database & preparing answer...</span>
                       </div>
                     ) : (
-                      msg.text
+                      <div className="space-y-2">
+                        <div>{msg.text}</div>
+                        {msg.error && msg.retryText && (
+                          <button
+                            type="button"
+                            onClick={() => submitMessage(msg.retryText!)}
+                            className="inline-flex items-center gap-1 bg-brand-card hover:bg-brand-border/40 border border-brand-border/50 hover:border-brand-border px-2 py-0.5 rounded-md text-[10px] font-semibold text-brand-textMain transition-all select-none"
+                          >
+                            <RotateCcw size={10} />
+                            <span>Retry</span>
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
 
@@ -351,12 +443,11 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask about your saves..."
-              disabled={isGenerating}
-              className="flex-1 bg-brand-dark border border-brand-border px-3 py-2 rounded-xl text-xs text-brand-textMain placeholder-brand-textMuted/45 focus:outline-none focus:border-brand-accent/50 focus:bg-brand-dark/80 disabled:opacity-50 transition-all font-medium"
+              className="flex-1 bg-brand-dark border border-brand-border px-3 py-2 rounded-xl text-xs text-brand-textMain placeholder-brand-textMuted/45 focus:outline-none focus:border-brand-accent/50 focus:bg-brand-dark/80 transition-all font-medium"
             />
             <button
               type="submit"
-              disabled={!input.trim() || isGenerating}
+              disabled={!input.trim()}
               className="p-2 bg-indigo-600 hover:bg-indigo-500 disabled:bg-indigo-600/30 text-white rounded-xl shadow-lg transition-all active:scale-[0.97]"
             >
               {isGenerating ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
