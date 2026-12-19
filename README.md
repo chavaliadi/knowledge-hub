@@ -655,10 +655,17 @@ A suite of validation scripts is available to test core features and regressions
   ```
 
 ### Continuous Integration
-Automated verification runs on every push and pull request via GitHub Actions ([.github/workflows/test.yml](.github/workflows/test.yml)):
-* **Workspace Typecheck**: Validates TypeScript compilation across client and server packages (`bun run typecheck`).
-* **Unit and Regression Test Suite**: Executes `test:duplicate`, `test:failover`, `test:attachments`, `test:health`, `test:clipper`, `test:rls`, `test:ingestion`, and `test:chat`.
-* **CI Environment Limitations**: Offline unit tests (`test:attachments`, `test:health`, `test:clipper`) always run in GitHub Actions. Tests that require API keys or a live Supabase database (`test:duplicate`, `test:failover`, `test:rls`, `test:ingestion`, `test:chat`) automatically skip when secrets or database connectivity are absent in the GitHub runner environment.
+Automated verification runs on every push and pull request via a single GitHub Actions workflow ([.github/workflows/test.yml](.github/workflows/test.yml)):
+* **Always runs (no secrets required)** — `Typecheck, Build, and Offline Tests`:
+  * `bun install --frozen-lockfile`
+  * `bun run typecheck`
+  * `bun --cwd packages/client build`
+  * `bun test packages/server` (offline unit tests covering reranker, intelligence validation, security hotfixes, LLM failover, SSE, input validation, PostgREST sanitization, storage ownership/limits, and `safeUrl`)
+  * `bun run --cwd packages/server test:failover` (offline Groq-to-Gemini failover smoke test)
+* **Skipped without secrets** — `Integration Tests (requires secrets)`:
+  * Runs only when `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `GEMINI_API_KEY` repository secrets are configured (`GROQ_API_KEY` is optional).
+  * Executes `test:duplicate`, `test:rls`, `test:ingestion`, and `test:chat` against the live Supabase project and Gemini API.
+  * When secrets are absent, this job is skipped by GitHub Actions; running any of these scripts locally without the required env vars prints `SKIPPED (missing env: ...)` and exits `0`, whereas assertion failures or runtime errors when env vars are set exit `1`.
 
 ### Deploying the Chrome Extension
 1. Open Google Chrome and go to `chrome://extensions/`.

@@ -5,8 +5,12 @@ import { rebuildEntryChunks } from '../lib/chunks';
 async function runPhase1E2ETest() {
   console.log('=== Phase 1 Chunks & Hybrid Search Verification ===\n');
 
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.GEMINI_API_KEY) {
-    console.warn('\n❌ [SKIP] Credentials not defined. Skipping verification.\n');
+  const missingEnv: string[] = [];
+  if (!process.env.SUPABASE_URL) missingEnv.push('SUPABASE_URL');
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) missingEnv.push('SUPABASE_SERVICE_ROLE_KEY');
+  if (!process.env.GEMINI_API_KEY) missingEnv.push('GEMINI_API_KEY');
+  if (missingEnv.length > 0) {
+    console.warn(`SKIPPED (missing env: ${missingEnv.join(', ')})`);
     process.exit(0);
   }
 
@@ -96,6 +100,10 @@ async function runPhase1E2ETest() {
     const firstChunk = chunks[0];
     const hasEmbedding = Boolean(firstChunk?.embedding && typeof firstChunk.embedding === 'string' && firstChunk.embedding.startsWith('[') && firstChunk.embedding.endsWith(']'));
     console.log(`✔ Chunk embedding populated: ${hasEmbedding ? 'YES' : 'NO'}`);
+    if (!hasEmbedding) {
+      await supabaseAdmin.from('entries').delete().eq('id', newEntry.id);
+      throw new Error('Chunk embedding was not populated.');
+    }
 
     // 7. Cleanup
     console.log('Cleaning up temporary note...');

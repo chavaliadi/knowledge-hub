@@ -35,13 +35,18 @@ async function runEntryIngestionTest() {
   const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
   const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
-  if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
-    console.warn('\n❌ [SKIP] Supabase credentials are not set. Skipping entry ingestion test.\n');
-    process.exit(process.env.CI ? 0 : 1);
+  const missingEnv: string[] = [];
+  if (!supabaseUrl) missingEnv.push('SUPABASE_URL');
+  if (!supabaseAnonKey) missingEnv.push('SUPABASE_ANON_KEY');
+  if (!supabaseServiceKey) missingEnv.push('SUPABASE_SERVICE_ROLE_KEY');
+  if (missingEnv.length > 0) {
+    console.warn(`SKIPPED (missing env: ${missingEnv.join(', ')})`);
+    process.exit(0);
   }
 
   let passedCount = 0;
   let totalCount = 0;
+  let hadError = false;
 
   function assertEqual(actual: any, expected: any, label: string) {
     totalCount++;
@@ -367,7 +372,7 @@ async function runEntryIngestionTest() {
       content: 'Missing title content'
     });
     assertEqual(missingTitleRes.status, 400, 'Returns 400 when title is missing');
-    assertEqual(missingTitleRes.data?.error, 'Title and Type are required fields.', 'Error message specifies required fields');
+    assertEqual(missingTitleRes.data?.error, 'Validation failed', 'Error message uses shared validation error shape');
 
     console.log('  Testing omitted type (should return 400 Bad Request)...');
     const missingTypeRes = await apiRequest('/entries', 'POST', {
@@ -375,7 +380,7 @@ async function runEntryIngestionTest() {
       content: 'Missing type content'
     });
     assertEqual(missingTypeRes.status, 400, 'Returns 400 when type is missing');
-    assertEqual(missingTypeRes.data?.error, 'Title and Type are required fields.', 'Error message specifies required fields');
+    assertEqual(missingTypeRes.data?.error, 'Validation failed', 'Error message uses shared validation error shape');
 
     // ─── Verification of Gemini Mock Interceptions ───
     console.log('\n--- Verification of Mock Interceptions ---');
@@ -388,11 +393,8 @@ async function runEntryIngestionTest() {
     assertCondition(mockDomainCount > 0, 'Gemini domain classifications were intercepted via mock without live API calls');
 
   } catch (err: any) {
+    hadError = true;
     console.error('\n❌ [ERROR in Entry Ingestion Test]:', err.message || err);
-    if (process.env.CI) {
-      console.warn('Skipping in CI environment due to remote database unavailability.');
-      process.exit(0);
-    }
   } finally {
     // ─── Cleanup Test Fixtures ───
     console.log('\nCleaning up entry ingestion test fixtures...');
@@ -423,7 +425,7 @@ async function runEntryIngestionTest() {
     process.env.GEMINI_API_KEY = originalApiKey;
 
     console.log(`\n--- Summary: ${passedCount}/${totalCount} tests passed ---`);
-    if (passedCount !== totalCount) {
+    if (hadError || totalCount === 0 || passedCount !== totalCount) {
       process.exit(1);
     }
   }

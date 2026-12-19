@@ -19,9 +19,13 @@ async function runRlsIsolationTest() {
   const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
   const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
-  if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
-    console.warn('\n❌ [SKIP] Supabase credentials are not set. Skipping RLS isolation test.\n');
-    process.exit(process.env.CI ? 0 : 1);
+  const missingEnv: string[] = [];
+  if (!supabaseUrl) missingEnv.push('SUPABASE_URL');
+  if (!supabaseAnonKey) missingEnv.push('SUPABASE_ANON_KEY');
+  if (!supabaseServiceKey) missingEnv.push('SUPABASE_SERVICE_ROLE_KEY');
+  if (missingEnv.length > 0) {
+    console.warn(`SKIPPED (missing env: ${missingEnv.join(', ')})`);
+    process.exit(0);
   }
 
   const timestamp = Date.now();
@@ -35,6 +39,7 @@ async function runRlsIsolationTest() {
 
   let passedCount = 0;
   let totalCount = 0;
+  let hadError = false;
 
   function assertCondition(condition: boolean, label: string) {
     totalCount++;
@@ -165,11 +170,8 @@ async function runRlsIsolationTest() {
     );
 
   } catch (err: any) {
+    hadError = true;
     console.error('\n❌ [ERROR in RLS Test]:', err.message || err);
-    if (process.env.CI) {
-      console.warn('Skipping in CI environment due to remote database unavailability.');
-      process.exit(0);
-    }
   } finally {
     // 8. Clean up created database records and test users
     console.log('\nCleaning up RLS test fixtures...');
@@ -193,6 +195,9 @@ async function runRlsIsolationTest() {
     }
 
     console.log(`\n--- Summary: ${passedCount}/${totalCount} tests passed ---`);
+    if (hadError || totalCount === 0 || passedCount !== totalCount) {
+      process.exit(1);
+    }
   }
 }
 

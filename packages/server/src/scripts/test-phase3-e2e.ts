@@ -5,8 +5,12 @@ import { rebuildEntrySemanticLinks } from '../lib/graph';
 async function runPhase3E2ETest() {
   console.log('=== Phase 3 Concept Graph Verification ===\n');
 
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.GEMINI_API_KEY) {
-    console.warn('\n❌ [SKIP] Credentials not defined. Skipping verification.\n');
+  const missingEnv: string[] = [];
+  if (!process.env.SUPABASE_URL) missingEnv.push('SUPABASE_URL');
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) missingEnv.push('SUPABASE_SERVICE_ROLE_KEY');
+  if (!process.env.GEMINI_API_KEY) missingEnv.push('GEMINI_API_KEY');
+  if (missingEnv.length > 0) {
+    console.warn(`SKIPPED (missing env: ${missingEnv.join(', ')})`);
     process.exit(0);
   }
 

@@ -20,10 +20,16 @@ async function runChatE2ETest() {
   const supabaseUrl = process.env.SUPABASE_URL || '';
   const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
   const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  const geminiKey = process.env.GEMINI_API_KEY || '';
 
-  if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
-    console.warn('\n❌ [SKIP] Supabase credentials are not set. Skipping chat E2E test.\n');
-    process.exit(process.env.CI ? 0 : 1);
+  const missingEnv: string[] = [];
+  if (!supabaseUrl) missingEnv.push('SUPABASE_URL');
+  if (!supabaseAnonKey) missingEnv.push('SUPABASE_ANON_KEY');
+  if (!supabaseServiceKey) missingEnv.push('SUPABASE_SERVICE_ROLE_KEY');
+  if (!geminiKey) missingEnv.push('GEMINI_API_KEY');
+  if (missingEnv.length > 0) {
+    console.warn(`SKIPPED (missing env: ${missingEnv.join(', ')})`);
+    process.exit(0);
   }
 
   let testUserId = '';
@@ -171,9 +177,6 @@ async function runChatE2ETest() {
     console.log('\n✅ [PASS] End-to-end RAG chat stream executed successfully with LangChain template.');
   } catch (err: any) {
     console.error('\n❌ [ERROR in Chat E2E Test]:', err.message || err);
-    if (process.env.CI) {
-      process.exit(0);
-    }
     process.exit(1);
   } finally {
     console.log('\nCleaning up test fixtures...');

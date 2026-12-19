@@ -1,4 +1,4 @@
-name: CI Tests
+name: CI
 
 on:
   push:
@@ -7,60 +7,88 @@ on:
     branches: [ main ]
 
 jobs:
-  typecheck-and-test:
+  ci:
+    name: Typecheck, Build, and Offline Tests
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v5
+      - name: Checkout repository
+        uses: actions/checkout@v5
 
-    - name: Setup Bun
-      uses: oven-sh/setup-bun@v2
-      with:
-        bun-version: latest
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.6'
 
-    - name: Install dependencies
-      run: bun install
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
 
-    - name: Run Workspace Typecheck
-      run: bun run typecheck
+      - name: Run workspace typecheck
+        run: bun run typecheck
 
-    - name: Run Duplicate Regression Check
-      run: bun run --cwd packages/server test:duplicate
-      env:
-        CI: true
+      - name: Build client
+        run: bun --cwd packages/client build
 
-    - name: Run LLM Failover Smoke Test
-      run: bun run --cwd packages/server test:failover
-      env:
-        CI: true
+      - name: Run offline server unit tests
+        run: bun test packages/server
 
-    - name: Run Attachment Extraction Unit Test
-      run: bun run --cwd packages/server test:attachments
-      env:
-        CI: true
+      - name: Run offline LLM failover test
+        run: bun run --cwd packages/server test:failover
 
-    - name: Run Health Score Formula Unit Test
-      run: bun run --cwd packages/server test:health
-      env:
-        CI: true
+  check-integration-secrets:
+    name: Check Integration Test Secrets
+    runs-on: ubuntu-latest
+    outputs:
+      has_secrets: ${{ steps.check.outputs.has_secrets }}
 
-    - name: Run Clipper Extension SSO Unit Test
-      run: bun run --cwd packages/server test:clipper
-      env:
-        CI: true
+    steps:
+      - name: Detect required integration test secrets
+        id: check
+        env:
+          HAS_SUPABASE_URL: ${{ secrets.SUPABASE_URL != '' }}
+          HAS_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY != '' }}
+          HAS_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+          HAS_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY != '' }}
+        run: |
+          if [ "$HAS_SUPABASE_URL" = "true" ] && [ "$HAS_SUPABASE_ANON_KEY" = "true" ] && [ "$HAS_SUPABASE_SERVICE_ROLE_KEY" = "true" ] && [ "$HAS_GEMINI_API_KEY" = "true" ]; then
+            echo "has_secrets=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_secrets=false" >> "$GITHUB_OUTPUT"
+          fi
 
-    - name: Run RLS Isolation Test
-      run: bun run --cwd packages/server test:rls
-      env:
-        CI: true
+  integration-tests:
+    name: Integration Tests (requires secrets)
+    needs: [ci, check-integration-secrets]
+    if: needs.check-integration-secrets.outputs.has_secrets == 'true'
+    runs-on: ubuntu-latest
+    env:
+      CI: true
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
 
-    - name: Run Multi-Format Entry Ingestion Unit Test
-      run: bun run --cwd packages/server test:ingestion
-      env:
-        CI: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
 
-    - name: Run RAG Chat Route E2E Test
-      run: bun run --cwd packages/server test:chat
-      env:
-        CI: true
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.6'
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run Duplicate Regression Check
+        run: bun run --cwd packages/server test:duplicate
+
+      - name: Run RLS Isolation Test
+        run: bun run --cwd packages/server test:rls
+
+      - name: Run Multi-Format Entry Ingestion Test
+        run: bun run --cwd packages/server test:ingestion
+
+      - name: Run RAG Chat Route E2E Test
+        run: bun run --cwd packages/server test:chat
