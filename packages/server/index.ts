@@ -1,7 +1,9 @@
 import express from "express";
 import cors from "cors";
+import rateLimit from "express-rate-limit";
 import "./src/lib/env";
 import { authMiddleware } from "./src/middleware/auth";
+import { formatApiError } from "./src/lib/errors";
 import entriesRouter from "./src/routes/entries";
 import tagsRouter from "./src/routes/tags";
 import searchRouter from "./src/routes/search";
@@ -11,7 +13,39 @@ import intelligenceRouter from "./src/routes/intelligence";
 import graphRouter from "./src/routes/graph";
 import { isRerankerEnabled, warmupReranker } from "./src/lib/reranker";
 
+function parsePositiveIntEnv(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+const RATE_LIMIT_WINDOW_MS = parsePositiveIntEnv("RATE_LIMIT_WINDOW_MS", 15 * 60 * 1000);
+const RATE_LIMIT_MAX = parsePositiveIntEnv("RATE_LIMIT_MAX", 300);
+const RATE_LIMIT_WRITE_MAX = parsePositiveIntEnv("RATE_LIMIT_WRITE_MAX", 30);
+
+const generalLimiter = rateLimit({
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  limit: RATE_LIMIT_MAX,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json(formatApiError("Too many requests, please try again later."));
+  },
+});
+
+const strictLimiter = rateLimit({
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  limit: RATE_LIMIT_WRITE_MAX,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json(formatApiError("Too many write or chat requests, please try again later."));
+  },
+});
+
 const app = express();
+app.disable("x-powered-by");
 const PORT = process.env.PORT || 3000;
 
 // Enable CORS for frontend client
@@ -20,27 +54,49 @@ app.use(cors({
   credentials: true
 }));
 
-// Body parser
-app.use(express.json());
+// Body parser with size limit
+app.use(express.json({ limit: "1mb" }));
+
+// General rate limiter across API routes
+app.use(generalLimiter);
 
 // Public healthcheck route
 app.get('/', (req, res) => {
   res.json({ status: 'ok', service: 'KnowledgeHub API Server' });
 });
 
-// Mount protected API routes
-app.use('/entries', authMiddleware as any, entriesRouter);
+// Mount protected API routes (stricter limits on POST/PUT /entries and POST /chat)
+app.use(
+  '/entries',
+  (req, res, next) =>
+    req.method === 'POST' || req.method === 'PUT' ? strictLimiter(req, res, next) : next(),
+  authMiddleware as any,
+  entriesRouter
+);
 app.use('/tags', authMiddleware as any, tagsRouter);
 app.use('/search', authMiddleware as any, searchRouter);
 app.use('/collections', authMiddleware as any, collectionsRouter);
-app.use('/chat', authMiddleware as any, chatRouter);
+app.use(
+  '/chat',
+  (req, res, next) => (req.method === 'POST' ? strictLimiter(req, res, next) : next()),
+  authMiddleware as any,
+  chatRouter
+);
 app.use('/intelligence', authMiddleware as any, intelligenceRouter);
 app.use('/graph', authMiddleware as any, graphRouter);
 
 // Global Error Handler
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err?.type === 'entity.too.large') {
+    res.status(413).json(formatApiError('Request body exceeds the 1mb limit'));
+    return;
+  }
+  if (err instanceof SyntaxError && 'status' in err && err.status === 400) {
+    res.status(400).json(formatApiError('Invalid JSON request body'));
+    return;
+  }
   console.error('Unhandled error:', err);
-  res.status(500).json({ error: 'Internal server error occurred' });
+  res.status(500).json(formatApiError('Internal server error occurred'));
 });
 
 app.listen(PORT, () => {

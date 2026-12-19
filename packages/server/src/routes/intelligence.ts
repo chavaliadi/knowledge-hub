@@ -5,6 +5,8 @@ import type { Response } from 'express';
 import { generateInsightAndNextTopics } from '../lib/gemini';
 import { computeKnowledgeHealthScore, FIXED_DOMAINS } from '../lib/healthScore';
 import { isValidCachedIntelligenceReport } from '../lib/intelligenceSchema';
+import { validate, type ValidatedRequest } from '../middleware/validate';
+import { intelligenceQuerySchema } from '../lib/schemas/intelligence';
 
 const router = Router();
 
@@ -151,11 +153,11 @@ export async function resolveIntelligenceReport({
 }
 
 // GET /intelligence - Fetch intelligence report analytics
-router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.get('/', validate({ query: intelligenceQuerySchema }), async (req: AuthenticatedRequest & ValidatedRequest, res: Response): Promise<void> => {
   const t0 = Date.now();
   const supabase = getSupabaseClient(req.headers.authorization);
   const userId = req.user!.id;
-  const { refresh } = req.query;
+  const { refresh } = req.validated?.query || req.query;
 
   try {
     const { report, cacheHit } = await resolveIntelligenceReport({

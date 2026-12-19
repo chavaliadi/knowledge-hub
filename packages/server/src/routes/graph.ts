@@ -2,11 +2,12 @@ import { Router } from 'express';
 import { getSupabaseClient } from '../lib/supabase';
 import type { AuthenticatedRequest } from '../middleware/auth';
 import type { Response } from 'express';
+import { validate } from '../middleware/validate';
 
 const router = Router();
 
 // GET /api/graph - Retrieve nodes and edges for Knowledge Graph
-router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.get('/', validate({}), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const supabase = getSupabaseClient(req.headers.authorization);
   const userId = req.user!.id;
 

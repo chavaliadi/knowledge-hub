@@ -3,6 +3,9 @@ import { getSupabaseClient } from '../lib/supabase';
 import type { AuthenticatedRequest } from '../middleware/auth';
 import type { Response } from 'express';
 import { getEmbedding } from '../lib/gemini';
+import { validate, type ValidatedRequest } from '../middleware/validate';
+import { searchQuerySchema } from '../lib/schemas/search';
+import { buildEntriesSearchOrFilter } from '../lib/sanitize';
 
 const router = Router();
 
@@ -21,10 +24,10 @@ const formatEntry = (entry: any) => {
 };
 
 // GET /search - Query entries matching query text, filter type, tag ID, and collection ID
-router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.get('/', validate({ query: searchQuerySchema }), async (req: AuthenticatedRequest & ValidatedRequest, res: Response): Promise<void> => {
   const supabase = getSupabaseClient(req.headers.authorization);
   const userId = req.user!.id;
-  const { q, type, tagId, collectionId, ai } = req.query;
+  const { q, type, tagId, collectionId, ai, limit, threshold } = req.validated?.query || req.query;
 
   try {
     // 1. AI Semantic Search path (Now Hybrid Search with RRF)
@@ -66,7 +69,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
       // Step A: Vector search across chunks
       const { data: matchedChunks, error: rpcError } = await supabase.rpc('match_chunks', {
         query_embedding: queryEmbedding,
-        match_threshold: 0.01, // low threshold to capture broad matches
+        match_threshold: typeof threshold === 'number' ? threshold : 0.01, // low threshold to capture broad matches
         match_count: 100
       });
 
@@ -90,17 +93,21 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
         .sort((a, b) => b[1] - a[1])
         .map(entry => entry[0]);
 
-      // Step B: Keyword search (ILIKE pattern matching)
-      const searchStr = `%${q.trim()}%`;
-      const { data: keywordRows, error: keywordErr } = await supabase
-        .from('entries')
-        .select('id, title, content')
-        .eq('user_id', userId)
-        .or(`title.ilike.${searchStr},content.ilike.${searchStr},url.ilike.${searchStr}`);
+      // Step B: Keyword search (sanitized ILIKE pattern matching)
+      const orFilter = buildEntriesSearchOrFilter(q);
+      let keywordRows: any[] = [];
+      if (orFilter) {
+        const { data: kwData, error: keywordErr } = await supabase
+          .from('entries')
+          .select('id, title, content')
+          .eq('user_id', userId)
+          .or(orFilter);
 
-      if (keywordErr) {
-        res.status(500).json({ error: `Keyword search failed: ${keywordErr.message}` });
-        return;
+        if (keywordErr) {
+          res.status(500).json({ error: `Keyword search failed: ${keywordErr.message}` });
+          return;
+        }
+        keywordRows = kwData || [];
       }
 
       const keywordRankedList = (keywordRows || [])
@@ -153,7 +160,8 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
       }
 
       // Limit results
-      const limitIds = finalEntryIds.slice(0, 40);
+      const maxResults = typeof limit === 'number' ? limit : 40;
+      const limitIds = finalEntryIds.slice(0, maxResults);
 
       if (limitIds.length === 0) {
         res.json([]);
@@ -229,14 +237,24 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
 
     // Text search query filtering on title, content, or url
     if (q && typeof q === 'string' && q.trim()) {
-      const searchStr = `%${q.trim()}%`;
-      dbQuery = dbQuery.or(`title.ilike.${searchStr},content.ilike.${searchStr},url.ilike.${searchStr}`);
+      const orFilter = buildEntriesSearchOrFilter(q);
+      if (!orFilter) {
+        res.json([]);
+        return;
+      }
+      dbQuery = dbQuery.or(orFilter);
     }
 
     // Prioritize pinned entries first, then order chronologically
-    const { data, error } = await dbQuery
+    let finalQuery = dbQuery
       .order('is_pinned', { ascending: false })
       .order('created_at', { ascending: false });
+
+    if (typeof limit === 'number') {
+      finalQuery = finalQuery.limit(limit);
+    }
+
+    const { data, error } = await finalQuery;
 
     if (error) {
       res.status(500).json({ error: error.message });

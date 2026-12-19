@@ -2,6 +2,9 @@ import { Router } from 'express';
 import { getSupabaseClient } from '../lib/supabase';
 import type { AuthenticatedRequest } from '../middleware/auth';
 import type { Response } from 'express';
+import { validate } from '../middleware/validate';
+import { idParamSchema } from '../lib/schemas/common';
+import { createTagBodySchema } from '../lib/schemas/tags';
 
 const router = Router();
 
@@ -29,17 +32,11 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
 });
 
 // POST /tags - Create a new tag (with case-insensitive duplication check)
-router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.post('/', validate({ body: createTagBodySchema }), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const supabase = getSupabaseClient(req.headers.authorization);
   const userId = req.user!.id;
   const { name } = req.body;
-
-  if (!name || typeof name !== 'string' || !name.trim()) {
-    res.status(400).json({ error: 'Tag name is required.' });
-    return;
-  }
-
-  const cleanedName = name.trim().toLowerCase();
+  const cleanedName = name.toLowerCase();
 
   try {
     // Check if the tag already exists (case-insensitive for the current user)
@@ -82,7 +79,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
 });
 
 // DELETE /tags/:id - Delete a tag
-router.delete('/:id', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.delete('/:id', validate({ params: idParamSchema }), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const supabase = getSupabaseClient(req.headers.authorization);
   const userId = req.user!.id;
   const { id } = req.params;

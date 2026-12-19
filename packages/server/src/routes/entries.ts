@@ -6,6 +6,14 @@ import { getEmbedding, getAISummaryAndTags, classifyEntryDomains } from '../lib/
 import { extractTextFromAttachment } from '../lib/attachments';
 import { rebuildEntryChunks } from '../lib/chunks';
 import { rebuildEntrySemanticLinks } from '../lib/graph';
+import { validate, type ValidatedRequest } from '../middleware/validate';
+import { idParamSchema } from '../lib/schemas/common';
+import {
+  checkDuplicateBodySchema,
+  createEntryBodySchema,
+  listEntriesQuerySchema,
+  updateEntryBodySchema,
+} from '../lib/schemas/entries';
 
 const getEntryEmbedText = (title: string, type: string, content: string | null) => {
   return `Title: ${title}\nType: ${type}\nContent: ${content || ''}`;
@@ -28,10 +36,10 @@ const formatEntry = (entry: any) => {
 };
 
 // GET /entries - Fetch all entries for authenticated user
-router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.get('/', validate({ query: listEntriesQuerySchema }), async (req: AuthenticatedRequest & ValidatedRequest, res: Response): Promise<void> => {
   const supabase = getSupabaseClient(req.headers.authorization);
   const userId = req.user!.id;
-  const { type, tag, collectionId } = req.query;
+  const { type, tag, collectionId } = req.validated?.query || req.query;
 
   try {
     let entryIds: string[] | null = null;
@@ -104,7 +112,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
 });
 
 // GET /entries/:id - Get a single entry
-router.get('/:id', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.get('/:id', validate({ params: idParamSchema }), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const supabase = getSupabaseClient(req.headers.authorization);
   const userId = req.user!.id;
   const { id } = req.params;
@@ -134,15 +142,10 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response): Promise<voi
 });
 
 // POST /entries - Create a new entry
-router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.post('/', validate({ body: createEntryBodySchema }), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const supabase = getSupabaseClient(req.headers.authorization);
   const userId = req.user!.id;
   const { title, content, type, url, tag_ids, collection_id, is_pinned, attachments } = req.body;
-
-  if (!title || !type) {
-    res.status(400).json({ error: 'Title and Type are required fields.' });
-    return;
-  }
 
   try {
     // Extract text from attachments if present
@@ -309,7 +312,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
 });
 
 // PUT /entries/:id - Update an entry
-router.put('/:id', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.put('/:id', validate({ params: idParamSchema, body: updateEntryBodySchema }), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const supabase = getSupabaseClient(req.headers.authorization);
   const userId = req.user!.id;
   const entryId = String(req.params.id);
@@ -576,7 +579,7 @@ router.put('/:id', async (req: AuthenticatedRequest, res: Response): Promise<voi
 });
 
 // DELETE /entries/:id - Delete an entry
-router.delete('/:id', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.delete('/:id', validate({ params: idParamSchema }), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const supabase = getSupabaseClient(req.headers.authorization);
   const userId = req.user!.id;
   const { id } = req.params;
@@ -631,7 +634,7 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response): Promise<
 });
 
 // GET /entries/:id/related - Fetch up to 5 similar entries for context
-router.get('/:id/related', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.get('/:id/related', validate({ params: idParamSchema }), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const supabase = getSupabaseClient(req.headers.authorization);
   const userId = req.user!.id;
   const { id } = req.params;
@@ -711,20 +714,15 @@ router.get('/:id/related', async (req: AuthenticatedRequest, res: Response): Pro
 });
 
 // POST /entries/check-duplicate - Check for duplicates synchronously
-router.post('/check-duplicate', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.post('/check-duplicate', validate({ body: checkDuplicateBodySchema }), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const { title, content, type } = req.body;
-
-  if (!title || typeof title !== 'string' || !title.trim()) {
-    res.status(400).json({ error: 'Title is required for duplicate check.' });
-    return;
-  }
 
   try {
     const supabase = getSupabaseClient(req.headers.authorization);
     
     // 1. Generate text embedding synchronously using the title, type, and content
-    const cleanType = (type && ['note', 'bookmark', 'snippet', 'idea', 'resource'].includes(type)) ? type : 'note';
-    const embedText = `Title: ${title.trim()}\nType: ${cleanType}\nContent: ${(content || '').trim()}`;
+    const cleanType = type || 'note';
+    const embedText = `Title: ${title}\nType: ${cleanType}\nContent: ${(content || '').trim()}`;
     const queryEmbedding = await getEmbedding(embedText);
 
     // 2. Call pgvector similarity search RPC

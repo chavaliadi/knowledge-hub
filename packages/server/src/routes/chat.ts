@@ -12,6 +12,9 @@ import {
 import { selectTopChunks } from '../lib/rerankSelection';
 import { ragChatPromptTemplate } from '../lib/prompts';
 import { formatSseData, sendSseError } from '../lib/sse';
+import { validate } from '../middleware/validate';
+import { chatBodySchema } from '../lib/schemas/chat';
+import { escapeLikeWildcards } from '../lib/sanitize';
 
 const router = Router();
 
@@ -27,15 +30,10 @@ import type { SupportedGroqModel } from '../lib/llm';
 const GROQ_STREAM_MODEL: SupportedGroqModel = 'openai/gpt-oss-120b';
 
 // POST /chat - RAG endpoint returning SSE stream of response
-router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const t0 = Date.now();
   let firstTokenLogged = false;
   const { message } = req.body;
-
-  if (!message || typeof message !== 'string' || !message.trim()) {
-    res.status(400).json({ error: 'Message query parameter is required.' });
-    return;
-  }
 
   const groqKey = process.env.GROQ_API_KEY || '';
   const geminiKey = process.env.GEMINI_API_KEY || '';
@@ -82,7 +80,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response): Promise<void>
     // 2.5. Retrieve keyword text chunks as well (Hybrid Pool)
     let keywordChunks: any[] = [];
     try {
-      const searchStr = `%${message.trim()}%`;
+      const searchStr = `%${escapeLikeWildcards(message)}%`;
       const { data: kwData, error: keywordErr } = await supabase
         .from('entry_chunks')
         .select('id, entry_id, user_id, chunk_index, content')
