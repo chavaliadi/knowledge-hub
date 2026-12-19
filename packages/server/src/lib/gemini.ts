@@ -50,12 +50,13 @@ export async function getEmbedding(text: string): Promise<number[]> {
     return new Array(768).fill(0);
   }
 
-  const url = `https://generativelanguage.googleapis.com/v1/models/gemini-embedding-001:embedContent?key=${GEMINI_API_KEY}`;
+  const url = 'https://generativelanguage.googleapis.com/v1/models/gemini-embedding-001:embedContent';
 
   const response = await fetch(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      'x-goog-api-key': GEMINI_API_KEY,
     },
     body: JSON.stringify({
       content: {

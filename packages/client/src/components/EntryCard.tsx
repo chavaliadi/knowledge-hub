@@ -3,6 +3,7 @@ import { Entry } from '../lib/types';
 import { FileText, Bookmark, Code, Lightbulb, Globe, Star, Edit, Trash2, ExternalLink, Pin, Folder, Paperclip, Sparkles } from 'lucide-react';
 import TagBadge from './TagBadge';
 import { supabase } from '../lib/supabase';
+import { safeUrl } from '../lib/safeUrl';
 
 interface EntryCardProps {
   entry: Entry;
@@ -201,15 +202,25 @@ export default function EntryCard({
         ) : entry.type === 'bookmark' && entry.url ? (
           <div className="flex flex-col gap-2">
             <p className="line-clamp-2">{entry.content}</p>
-            <a
-              href={entry.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs text-brand-accentLight hover:underline font-semibold w-fit mt-1"
-            >
-              <span>{entry.url.replace(/^https?:\/\/(www\.)?/, '')}</span>
-              <ExternalLink size={12} />
-            </a>
+            {(() => {
+              const validHref = safeUrl(entry.url);
+              const label = entry.url.replace(/^https?:\/\/(www\.)?/, '');
+              return validHref ? (
+                <a
+                  href={validHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs text-brand-accentLight hover:underline font-semibold w-fit mt-1"
+                >
+                  <span>{label}</span>
+                  <ExternalLink size={12} />
+                </a>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-xs text-brand-textMuted font-semibold w-fit mt-1">
+                  {label}
+                </span>
+              );
+            })()}
           </div>
         ) : (
           <p className="line-clamp-4 whitespace-pre-wrap">{entry.content}</p>

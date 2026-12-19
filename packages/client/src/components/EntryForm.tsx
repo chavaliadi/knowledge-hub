@@ -5,6 +5,26 @@ import TagBadge from './TagBadge';
 import { supabase } from '../lib/supabase';
 import { api } from '../lib/api';
 
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+const ALLOWED_UPLOAD_MIME_TYPES = [
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+];
+const ALLOWED_UPLOAD_EXTENSIONS = ['.pdf', '.png', '.jpg', '.jpeg', '.webp'];
+
+function isAllowedUploadFile(file: File): boolean {
+  const mime = (file.type || '').trim().toLowerCase();
+  if (mime) {
+    return ALLOWED_UPLOAD_MIME_TYPES.includes(mime);
+  }
+  const lower = file.name.trim().toLowerCase();
+  const dotIdx = lower.lastIndexOf('.');
+  const ext = dotIdx === -1 ? '' : lower.slice(dotIdx);
+  return ALLOWED_UPLOAD_EXTENSIONS.includes(ext);
+}
+
 interface EntryFormProps {
   entry?: Entry | null; // If present, we are editing
   tags: Tag[];
@@ -147,7 +167,24 @@ export default function EntryForm({
       return;
     }
 
-    files.forEach(async (file) => {
+    const rejectedMessages: string[] = [];
+    const validFiles = files.filter((file) => {
+      if (file.size > MAX_UPLOAD_BYTES) {
+        rejectedMessages.push(`"${file.name}" exceeds the 10 MB limit.`);
+        return false;
+      }
+      if (!isAllowedUploadFile(file)) {
+        rejectedMessages.push(`"${file.name}" is not an allowed file type (PDF, PNG, JPEG, WebP).`);
+        return false;
+      }
+      return true;
+    });
+
+    if (rejectedMessages.length > 0) {
+      setError(rejectedMessages.join(' '));
+    }
+
+    validFiles.forEach(async (file) => {
       const fileId = Math.random().toString(36).substring(7);
       const newAtt = {
         id: fileId,
@@ -420,6 +457,7 @@ export default function EntryForm({
               <input
                 type="file"
                 multiple
+                accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
                 onChange={handleFileInputChange}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
               />
@@ -427,7 +465,7 @@ export default function EntryForm({
               <p className="text-xs font-semibold text-brand-textMain text-center">
                 Drag and drop files here, or <span className="text-brand-accentLight hover:underline">browse</span>
               </p>
-              <p className="text-[10px] text-brand-textMuted/65 mt-1">PDFs, images (Max 10MB)</p>
+              <p className="text-[10px] text-brand-textMuted/65 mt-1">PDF, PNG, JPEG, WebP (Max 10 MB)</p>
             </div>
 
             {/* Attachments List */}

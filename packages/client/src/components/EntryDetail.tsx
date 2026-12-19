@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import TagBadge from './TagBadge';
 import { supabase } from '../lib/supabase';
+import { safeUrl } from '../lib/safeUrl';
 import { api } from '../lib/api';
 
 interface EntryDetailProps {
@@ -294,17 +295,24 @@ ${fileAttachments}
           </h2>
 
           {/* URL — bookmarks & resources */}
-          {entry.url && (
-            <a
-              href={entry.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-brand-dark/60 border border-brand-border/30 text-sm text-brand-accentLight hover:border-brand-accent/50 hover:bg-brand-dark/80 transition-all w-fit max-w-full group"
-            >
-              <ExternalLink size={14} className="shrink-0 group-hover:scale-110 transition-transform" />
-              <span className="truncate font-medium">{entry.url}</span>
-            </a>
-          )}
+          {entry.url && (() => {
+            const validHref = safeUrl(entry.url);
+            return validHref ? (
+              <a
+                href={validHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-brand-dark/60 border border-brand-border/30 text-sm text-brand-accentLight hover:border-brand-accent/50 hover:bg-brand-dark/80 transition-all w-fit max-w-full group"
+              >
+                <ExternalLink size={14} className="shrink-0 group-hover:scale-110 transition-transform" />
+                <span className="truncate font-medium">{entry.url}</span>
+              </a>
+            ) : (
+              <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-brand-dark/60 border border-brand-border/30 text-sm text-brand-textMuted w-fit max-w-full">
+                <span className="truncate font-medium">{entry.url}</span>
+              </div>
+            );
+          })()}
 
           {/* AI Summary */}
           {entry.summary && (
@@ -444,17 +452,27 @@ ${fileAttachments}
                               <Eye size={12} />
                             </button>
                           )}
-                          {signedUrls[att.id] ? (
-                            <a
-                              href={signedUrls[att.id]}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="p-1.5 rounded-lg hover:bg-brand-border/40 text-brand-textMuted hover:text-brand-accentLight transition-colors"
-                              title="Download file"
-                            >
-                              <Download size={12} />
-                            </a>
-                          ) : (
+                          {signedUrls[att.id] ? (() => {
+                            const validAttHref = safeUrl(signedUrls[att.id]);
+                            return validAttHref ? (
+                              <a
+                                href={validAttHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 rounded-lg hover:bg-brand-border/40 text-brand-textMuted hover:text-brand-accentLight transition-colors"
+                                title="Download file"
+                              >
+                                <Download size={12} />
+                              </a>
+                            ) : (
+                              <span
+                                className="p-1.5 rounded-lg text-brand-textMuted/40"
+                                title="Unsafe download link blocked"
+                              >
+                                <Download size={12} />
+                              </span>
+                            );
+                          })() : (
                             <div className="p-1.5 text-brand-textMuted/30">
                               <Loader2 size={12} className="animate-spin" />
                             </div>

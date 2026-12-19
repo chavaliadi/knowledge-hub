@@ -256,7 +256,7 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
       console.log(
         `Chat SSE: Streaming via Gemini (${groqAttempted ? 'fallback' : 'primary'}, gemini-2.5-flash).`
       );
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse&key=${geminiKey}`;
+      const geminiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse';
       const requestBody = {
         contents: [
           {
@@ -271,7 +271,10 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
 
       const geminiResponse = await fetch(geminiUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': geminiKey,
+        },
         body: JSON.stringify(requestBody),
       });
 

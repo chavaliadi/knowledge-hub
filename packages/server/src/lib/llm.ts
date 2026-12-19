@@ -100,7 +100,7 @@ export async function generateTextWithFailover(
 
   // 2. Fallback (or sole provider when GROQ_API_KEY is absent): Google Gemini 2.5 Flash
   if (geminiKey) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`;
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
 
     const body: Record<string, unknown> = {
       contents: [{ parts: [{ text: prompt }] }],
@@ -116,7 +116,10 @@ export async function generateTextWithFailover(
 
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': geminiKey,
+      },
       body: JSON.stringify(body),
     });
 

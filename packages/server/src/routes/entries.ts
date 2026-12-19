@@ -6,6 +6,8 @@ import { getEmbedding, getAISummaryAndTags, classifyEntryDomains } from '../lib/
 import { extractTextFromAttachment } from '../lib/attachments';
 import { rebuildEntryChunks } from '../lib/chunks';
 import { rebuildEntrySemanticLinks } from '../lib/graph';
+import { STORAGE_BUCKET, validateAttachmentsForUser } from '../lib/storageSecurity';
+import { formatValidationError } from '../lib/errors';
 import { validate, type ValidatedRequest } from '../middleware/validate';
 import { idParamSchema } from '../lib/schemas/common';
 import {
@@ -147,6 +149,30 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
   const userId = req.user!.id;
   const { title, content, type, url, tag_ids, collection_id, is_pinned, attachments } = req.body;
 
+  const attCheck = validateAttachmentsForUser(attachments, userId);
+  if (!attCheck.ok) {
+    res.status(400).json(formatValidationError([{ path: attCheck.path, message: attCheck.message }]));
+    return;
+  }
+
+  const uploadedPaths: string[] = Array.isArray(attachments)
+    ? attachments.map((att: any) => att.file_path).filter(Boolean)
+    : [];
+
+  const cleanupUploadedFiles = async () => {
+    if (uploadedPaths.length === 0) return;
+    try {
+      const { error: cleanupError } = await supabase.storage
+        .from(STORAGE_BUCKET)
+        .remove(uploadedPaths);
+      if (cleanupError) {
+        console.error('Failed to clean up uploaded storage files on rollback:', cleanupError.message);
+      }
+    } catch (cleanupErr: any) {
+      console.error('Unexpected error cleaning up uploaded storage files:', cleanupErr?.message || cleanupErr);
+    }
+  };
+
   try {
     // Extract text from attachments if present
     let attachmentsText = '';
@@ -219,6 +245,7 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
       .single();
 
     if (entryError) {
+      await cleanupUploadedFiles();
       res.status(500).json({ error: entryError.message });
       return;
     }
@@ -235,8 +262,9 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
         .insert(joinRows);
 
       if (joinError) {
-        // Rollback entry insert manually
+        // Rollback entry insert and clean up uploaded files
         await supabase.from('entries').delete().eq('id', newEntry.id);
+        await cleanupUploadedFiles();
         res.status(500).json({ error: `Failed to bind tags: ${joinError.message}` });
         return;
       }
@@ -258,8 +286,9 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
         .insert(attachmentRows);
 
       if (attError) {
-        // Rollback entry insert manually
+        // Rollback entry insert and clean up uploaded files
         await supabase.from('entries').delete().eq('id', newEntry.id);
+        await cleanupUploadedFiles();
         res.status(500).json({ error: `Failed to save attachments: ${attError.message}` });
         return;
       }
@@ -317,6 +346,12 @@ router.put('/:id', validate({ params: idParamSchema, body: updateEntryBodySchema
   const userId = req.user!.id;
   const entryId = String(req.params.id);
   const { title, content, type, url, tag_ids, is_favorite, collection_id, is_pinned, attachments } = req.body;
+
+  const attCheck = validateAttachmentsForUser(attachments, userId);
+  if (!attCheck.ok) {
+    res.status(400).json(formatValidationError([{ path: attCheck.path, message: attCheck.message }]));
+    return;
+  }
 
   try {
     // If text fields or attachments are updated, we need to regenerate embeddings and summary.
