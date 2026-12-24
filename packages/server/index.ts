@@ -12,6 +12,7 @@ import chatRouter from "./src/routes/chat";
 import intelligenceRouter from "./src/routes/intelligence";
 import graphRouter from "./src/routes/graph";
 import { isRerankerEnabled, warmupReranker } from "./src/lib/reranker";
+import { logger } from "./src/lib/logger";
 
 function parsePositiveIntEnv(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -29,7 +30,8 @@ const generalLimiter = rateLimit({
   limit: RATE_LIMIT_MAX,
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  handler: (_req, res) => {
+  handler: (req, res) => {
+    logger.warn("Rate limit exceeded", { scope: "general", path: req.path });
     res.status(429).json(formatApiError("Too many requests, please try again later."));
   },
 });
@@ -39,7 +41,8 @@ const strictLimiter = rateLimit({
   limit: RATE_LIMIT_WRITE_MAX,
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  handler: (_req, res) => {
+  handler: (req, res) => {
+    logger.warn("Rate limit exceeded", { scope: "write_or_chat", path: req.path });
     res.status(429).json(formatApiError("Too many write or chat requests, please try again later."));
   },
 });
@@ -95,16 +98,15 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
     res.status(400).json(formatApiError('Invalid JSON request body'));
     return;
   }
-  console.error('Unhandled error:', err);
+  logger.error("Unhandled request error", { method: req.method, path: req.path, err });
   res.status(500).json(formatApiError('Internal server error occurred'));
 });
 
 app.listen(PORT, () => {
-  console.log(`Server is running on http://localhost:${PORT}`);
-  // Asynchronously warm up the ONNX Cross-Encoder model in the background when enabled
+  logger.info(`Server running on http://localhost:${PORT}`);
   if (isRerankerEnabled()) {
     warmupReranker();
   } else {
-    console.log('Reranker Service: Disabled (RERANKER_ENABLED=false); skipping model warmup.');
+    logger.info("Reranker disabled (RERANKER_ENABLED=false); skipping warmup.");
   }
 });

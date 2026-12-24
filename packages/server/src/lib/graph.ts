@@ -1,4 +1,5 @@
 import { extractSemanticLinks } from './gemini';
+import { logger } from './logger';
 
 /**
  * Rebuilds semantic concept connections (edges) for a given entry.
@@ -24,7 +25,7 @@ export async function rebuildEntrySemanticLinks(
       .order('created_at', { ascending: false });
 
     if (fetchError) {
-      console.error(`Failed to fetch other entries for graph linking: ${fetchError.message}`);
+      logger.error('Failed to fetch entries for graph linking', { message: fetchError.message });
       return;
     }
 
@@ -32,21 +33,18 @@ export async function rebuildEntrySemanticLinks(
       return;
     }
 
-    // 2. Query Gemini for links
     const links = await extractSemanticLinks(title, content, otherEntries);
-    console.log(`Detected ${links.length} concept links for Entry ${entryId}.`);
+    logger.debug('Detected concept links', { entryId, count: links.length });
 
-    // 3. Clear old links originating from this entry
     const { error: deleteError } = await supabaseClient
       .from('concept_links')
       .delete()
       .eq('source_id', entryId);
 
     if (deleteError) {
-      console.error(`Warning: failed to clear old concept links for entry ${entryId}:`, deleteError.message);
+      logger.warn('Failed to clear old concept links', { entryId, message: deleteError.message });
     }
 
-    // 4. Save new links
     if (links.length > 0) {
       const rows = links.map((link) => ({
         source_id: entryId,
@@ -60,12 +58,12 @@ export async function rebuildEntrySemanticLinks(
         .insert(rows);
 
       if (insertError) {
-        console.error(`Failed to save concept links: ${insertError.message}`);
+        logger.error('Failed to save concept links', { entryId, message: insertError.message });
       } else {
-        console.log(`Successfully indexed ${links.length} concept links for entry ${entryId}.`);
+        logger.debug('Indexed concept links', { entryId, count: links.length });
       }
     }
   } catch (err: any) {
-    console.error(`Graph builder pipeline failed for entry ${entryId}:`, err.message || err);
+    logger.error('Graph builder pipeline failed', { entryId, err });
   }
 }

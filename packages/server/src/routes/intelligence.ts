@@ -7,6 +7,7 @@ import { computeKnowledgeHealthScore, FIXED_DOMAINS } from '../lib/healthScore';
 import { isValidCachedIntelligenceReport } from '../lib/intelligenceSchema';
 import { validate, type ValidatedRequest } from '../middleware/validate';
 import { intelligenceQuerySchema } from '../lib/schemas/intelligence';
+import { logger } from '../lib/logger';
 
 const router = Router();
 
@@ -40,16 +41,16 @@ export async function resolveIntelligenceReport({
       const cacheAgeMs = Date.now() - new Date(cachedReport.generated_at).getTime();
       const oneDayMs = 24 * 60 * 60 * 1000;
       if (cacheAgeMs < oneDayMs && isValidCachedIntelligenceReport(cachedReport)) {
-        console.log('Returning cached knowledge intelligence report.');
+        logger.debug('Returning cached intelligence report');
         return { report: cachedReport, cacheHit: true };
       }
       if (cacheAgeMs < oneDayMs) {
-        console.warn('Ignoring invalid cached knowledge_reports row; treating as cache miss.');
+        logger.warn('Ignoring invalid cached knowledge_reports row; treating as cache miss.');
       }
     }
   }
 
-  console.log('Generating fresh knowledge intelligence report...');
+  logger.debug('Generating fresh intelligence report');
 
   // 2. Fetch all user entries with tags and attachments counts
   const { data: entries, error: fetchErr } = await supabase
@@ -109,7 +110,7 @@ export async function resolveIntelligenceReport({
     suggestions = aiResult.topics;
   } catch (aiErr: any) {
     usedFallback = true;
-    console.error('Failed to generate intelligence dashboard analysis:', aiErr?.message || aiErr);
+    logger.error('Failed to generate intelligence dashboard analysis', { err: aiErr });
     aiInsight = 'Continue saving notes and bookmarks to generate tailored domain insights.';
     suggestions = FIXED_DOMAINS.filter((d) => domainCounts[d] === 0)
       .slice(0, 3)
@@ -143,7 +144,7 @@ export async function resolveIntelligenceReport({
       .single();
 
     if (saveErr) {
-      console.error('Failed to cache knowledge report in DB:', saveErr.message);
+      logger.error('Failed to cache knowledge report in DB', { message: saveErr.message });
     } else if (newReport) {
       return { report: newReport, cacheHit: false };
     }
@@ -165,9 +166,7 @@ router.get('/', validate({ query: intelligenceQuerySchema }), async (req: Authen
       userId,
       forceRefresh: refresh === 'true',
     });
-    console.log(
-      `Dashboard Report generation (${cacheHit ? 'cache hit' : 'cache miss'}): ${Date.now() - t0}ms`
-    );
+    logger.debug('Intelligence report served', { cacheHit, ms: Date.now() - t0 });
     res.json(report);
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Internal server error occurred.' });

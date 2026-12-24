@@ -6,6 +6,7 @@ import { getEmbedding } from '../lib/gemini';
 import { validate, type ValidatedRequest } from '../middleware/validate';
 import { searchQuerySchema } from '../lib/schemas/search';
 import { buildEntriesSearchOrFilter } from '../lib/sanitize';
+import { logger } from '../lib/logger';
 
 const router = Router();
 
@@ -194,7 +195,7 @@ router.get('/', validate({ query: searchQuerySchema }), async (req: Authenticate
           return limitIds.indexOf(a.id) - limitIds.indexOf(b.id);
         });
 
-      console.log(`Hybrid Search execution: ${Date.now() - t0}ms`);
+      logger.debug('Hybrid search completed', { ms: Date.now() - t0, count: formattedResults.length });
       res.json(formattedResults);
       return;
     }

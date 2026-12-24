@@ -1,4 +1,5 @@
 import { AutoModelForSequenceClassification, AutoTokenizer } from '@xenova/transformers';
+import { logger } from './logger';
 
 /**
  * Local Cross-Encoder Reranker service using Transformers.js direct model classes.
@@ -51,17 +52,17 @@ export async function getReranker(options?: {
   }
 
   if (!loadPromise) {
-    console.log(`Loading local Cross-Encoder model (${MODEL_ID})...`);
+    logger.info(`Loading local Cross-Encoder model (${MODEL_ID})...`);
     loadPromise = activeLoader(MODEL_ID, options)
       .then((instances) => {
         loadedReranker = instances;
-        console.log('Cross-Encoder model loaded successfully.');
+        logger.info('Cross-Encoder model loaded successfully.');
         return instances;
       })
       .catch((err: any) => {
         loadedReranker = null;
         loadPromise = null;
-        console.error('Failed to load Cross-Encoder model:', err?.message || err);
+        logger.error('Failed to load Cross-Encoder model', { err });
         throw err;
       });
   }
@@ -98,17 +99,17 @@ export async function waitForReranker(timeoutMs: number = 3000): Promise<boolean
  */
 export async function warmupReranker(): Promise<void> {
   if (!isRerankerEnabled()) {
-    console.log('Reranker Service: Disabled via RERANKER_ENABLED=false; skipping warmup.');
+    logger.info('Reranker disabled (RERANKER_ENABLED=false); skipping warmup.');
     return;
   }
 
   const t0 = Date.now();
-  console.log('Reranker Service: Warming up Cross-Encoder model in background...');
+  logger.info('Reranker warming up Cross-Encoder model in background...');
   try {
     await getReranker();
-    console.log(`Reranker Service: Model warmup complete (${Date.now() - t0}ms).`);
+    logger.info(`Reranker warmup complete (${Date.now() - t0}ms).`);
   } catch (err: any) {
-    console.error('Reranker Service: Background warmup failed (will retry on demand):', err?.message || err);
+    logger.error('Reranker background warmup failed (will retry on demand)', { err });
   }
 }
 
@@ -166,7 +167,7 @@ export async function computeRerankScores(
     }
     return scores;
   } catch (err: any) {
-    console.error('Reranking inference failed, falling back to 0 scores:', err?.message || err);
+    logger.error('Reranking inference failed; falling back to 0 scores', { err });
     return new Array(documents.length).fill(0);
   }
 }

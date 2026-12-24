@@ -15,6 +15,7 @@ import { formatSseData, sendSseError } from '../lib/sse';
 import { validate } from '../middleware/validate';
 import { chatBodySchema } from '../lib/schemas/chat';
 import { escapeLikeWildcards } from '../lib/sanitize';
+import { logger } from '../lib/logger';
 
 const router = Router();
 
@@ -59,12 +60,11 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
     try {
       queryEmbedding = await getEmbedding(message);
     } catch (embedErr: any) {
-      console.error('Failed to compute chat query embedding:', embedErr.message);
+      logger.error('Failed to compute chat query embedding', { err: embedErr });
       sendSseError(res, 'Failed to compute query embedding.');
       return;
     }
 
-    // 2. Query Supabase match_chunks RPC for top 30 chunks matching similarity
     const { data: matchedChunks, error: rpcError } = await supabase.rpc('match_chunks', {
       query_embedding: queryEmbedding,
       match_threshold: 0.01, // low threshold to capture broad matches
@@ -72,12 +72,11 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
     });
 
     if (rpcError) {
-      console.error('RPC match_chunks failed for chat:', rpcError.message);
+      logger.error('RPC match_chunks failed for chat', { message: rpcError.message });
       sendSseError(res, `Similarity database search failed: ${rpcError.message}`);
       return;
     }
 
-    // 2.5. Retrieve keyword text chunks as well (Hybrid Pool)
     let keywordChunks: any[] = [];
     try {
       const searchStr = `%${escapeLikeWildcards(message)}%`;
@@ -92,7 +91,7 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
         keywordChunks = kwData;
       }
     } catch (kwErr) {
-      console.error('Keyword pool retrieval failed for chat:', kwErr);
+      logger.error('Keyword pool retrieval failed for chat', { err: kwErr });
     }
 
     // Deduplicate pool
@@ -136,7 +135,7 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
         .in('id', parentEntryIds);
 
       if (fetchError) {
-        console.error('Failed to populate parent entries for chat:', fetchError.message);
+        logger.error('Failed to populate parent entries for chat', { message: fetchError.message });
         sendSseError(res, 'Failed to retrieve populated matches from database.');
         return;
       }
@@ -228,19 +227,16 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
 
         if (!groqResponse.ok) {
           const status = groqResponse.status;
-          const errorText = await groqResponse.text();
           if (status === 400 || status === 403) {
-            console.error(`Groq client error in chat stream (HTTP ${status}): ${errorText}`);
+            logger.error('Groq client error in chat stream', { status });
             sendSseError(res, `Groq client error (HTTP ${status}).`);
             return;
           }
-          console.warn(
-            `Groq stream API returned HTTP ${status}. Falling back to Gemini pre-stream...`
-          );
+          logger.warn(`Groq stream returned HTTP ${status}; falling back to Gemini pre-stream.`);
           useGemini = true;
         }
       } catch (err: any) {
-        console.error('Groq stream API request failed; falling back to Gemini:', err?.message || err);
+        logger.error('Groq stream request failed; falling back to Gemini', { err });
         useGemini = true;
       }
     } else {
@@ -253,8 +249,8 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
         return;
       }
 
-      console.log(
-        `Chat SSE: Streaming via Gemini (${groqAttempted ? 'fallback' : 'primary'}, gemini-2.5-flash).`
+      logger.info(
+        `Chat SSE streaming via Gemini (${groqAttempted ? 'fallback' : 'primary'}, gemini-2.5-flash).`
       );
       const geminiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse';
       const requestBody = {
@@ -279,8 +275,7 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
       });
 
       if (!geminiResponse.ok) {
-        const errorText = await geminiResponse.text();
-        console.error(`Gemini stream API failed: ${geminiResponse.status} - ${errorText}`);
+        logger.error('Gemini stream API failed', { status: geminiResponse.status });
         sendSseError(res, `LLM stream failed (HTTP ${geminiResponse.status}).`);
         return;
       }
@@ -311,7 +306,7 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
                 const textChunk = parsedData.candidates?.[0]?.content?.parts?.[0]?.text || '';
                 if (textChunk) {
                   if (!firstTokenLogged) {
-                    console.log(`Chat SSE (Gemini) - Time to first token chunk: ${Date.now() - t0}ms`);
+                    logger.debug('Chat SSE first token (Gemini)', { ms: Date.now() - t0 });
                     firstTokenLogged = true;
                   }
                   res.write(formatSseData({ text: textChunk }));
@@ -341,7 +336,7 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
         return;
       }
 
-      console.log(`Chat SSE: Streaming via Groq (primary, ${GROQ_STREAM_MODEL}).`);
+      logger.info(`Chat SSE streaming via Groq (primary, ${GROQ_STREAM_MODEL}).`);
       const reader = groqResponse.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
@@ -367,7 +362,7 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
                 const textChunk = parsedData.choices?.[0]?.delta?.content || '';
                 if (textChunk) {
                   if (!firstTokenLogged) {
-                    console.log(`Chat SSE (Groq) - Time to first token chunk: ${Date.now() - t0}ms`);
+                    logger.debug('Chat SSE first token (Groq)', { ms: Date.now() - t0 });
                     firstTokenLogged = true;
                   }
                   res.write(formatSseData({ text: textChunk }));
@@ -391,7 +386,7 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
       res.end();
     }
   } catch (err: any) {
-    console.error('Chat endpoint crashed:', err);
+    logger.error('Chat endpoint crashed', { err });
     try {
       sendSseError(res, 'Internal server error occurred.');
     } catch {}

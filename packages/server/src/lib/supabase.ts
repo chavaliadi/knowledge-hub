@@ -1,12 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
 import './env';
+import { logger } from './logger';
 
 const supabaseUrl = process.env.SUPABASE_URL || '';
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
 if (!supabaseUrl || !supabaseAnonKey) {
-  console.warn('Warning: SUPABASE_URL or SUPABASE_ANON_KEY is not defined in environment variables.');
+  logger.warn('SUPABASE_URL or SUPABASE_ANON_KEY is not defined in environment variables.');
 }
 
 /**
@@ -35,10 +36,8 @@ export const supabaseAdmin = (() => {
         };
       }
     };
-    console.error(
-      '[WARNING] SUPABASE_SERVICE_ROLE_KEY is not set. ' +
-      'supabaseAdmin calls will throw at runtime. ' +
-      'Background scripts (reindex) will not work until this is configured.'
+    logger.warn(
+      'SUPABASE_SERVICE_ROLE_KEY is not set; supabaseAdmin calls will throw at runtime.'
     );
     return new Proxy({}, handler) as ReturnType<typeof createClient>;
   }

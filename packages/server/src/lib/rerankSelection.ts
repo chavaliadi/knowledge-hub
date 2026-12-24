@@ -1,3 +1,5 @@
+import { logger } from './logger';
+
 export interface RerankCandidate {
   content: string;
   similarity?: number;
@@ -30,7 +32,7 @@ export async function selectTopChunks<T extends RerankCandidate>(
 ): Promise<SelectTopChunksResult<T>> {
   const topK = deps.topK ?? 5;
   const timeoutMs = deps.timeoutMs ?? 3000;
-  const log = deps.log ?? ((msg: string) => console.log(msg));
+  const log = deps.log ?? ((msg: string) => logger.info(msg));
 
   if (pool.length === 0) {
     return { selected: [], reranked: false };

@@ -1,5 +1,6 @@
 import { chunkText } from './chunker';
 import { getEmbedding } from './gemini';
+import { logger } from './logger';
 
 export interface RebuildChunksOptions {
   embedFn?: (text: string) => Promise<number[]>;
@@ -65,10 +66,8 @@ export async function rebuildEntryChunks(
     textToChunk += `\n\nAttachments Content:\n${attachmentsText}`;
   }
 
-  // 2. Generate chunks
   const chunks = chunkText(textToChunk, { chunkSize: 1000, chunkOverlap: 200 });
-
-  console.log(`Rebuilding chunks for Entry ${entryId}: generated ${chunks.length} chunks.`);
+  logger.debug('Rebuilding entry chunks', { entryId, count: chunks.length });
 
   // 3. Generate embeddings for each chunk (abort before deleting existing chunks on failure)
   const chunkEmbeddings: number[][] = [];
@@ -117,6 +116,6 @@ export async function rebuildEntryChunks(
     if (insertError) {
       throw new Error(`Failed to insert entry chunks: ${insertError.message}`);
     }
-    console.log(`Successfully saved ${chunks.length} chunks for entry ${entryId}.`);
+    logger.debug('Saved entry chunks', { entryId, count: chunks.length });
   }
 }

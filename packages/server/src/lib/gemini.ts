@@ -6,11 +6,12 @@ import {
   LlmOutputValidationError,
   parseLlmJson,
 } from './intelligenceSchema';
+import { logger } from './logger';
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 
 if (!GEMINI_API_KEY) {
-  console.warn('Warning: GEMINI_API_KEY is not defined in environment variables.');
+  logger.warn('GEMINI_API_KEY is not defined in environment variables.');
 }
 
 const SummaryAndTagsSchema = z.object({
@@ -45,8 +46,7 @@ export async function getEmbedding(text: string): Promise<number[]> {
 
   const trimmedText = text.trim();
   if (!trimmedText) {
-    // Return a zero-vector if the text is empty to prevent api errors
-    console.log(`Gemini API [getEmbedding]: ${Date.now() - t0}ms`);
+    // Return a zero-vector if the text is empty to prevent API errors
     return new Array(768).fill(0);
   }
 
@@ -82,7 +82,7 @@ export async function getEmbedding(text: string): Promise<number[]> {
     throw new Error(`Unexpected embedding format or length received from Gemini API.`);
   }
 
-  console.log(`Gemini API [getEmbedding]: ${Date.now() - t0}ms`);
+  logger.debug('Gemini embedding completed', { ms: Date.now() - t0 });
   return values;
 }
 
@@ -113,7 +113,7 @@ You MUST return a JSON object with EXACTLY this structure:
 
   const responseText = await generateTextWithFailover(prompt, undefined, true);
   const parsed = SummaryAndTagsSchema.parse(parseLlmJson(responseText));
-  console.log(`LLM [getAISummaryAndTags]: ${Date.now() - t0}ms`);
+  logger.debug('Generated AI summary and tags', { ms: Date.now() - t0 });
   return {
     summary: parsed.summary,
     tags: parsed.tags.map((t) => t.trim().toLowerCase()).filter(Boolean),
@@ -157,12 +157,11 @@ If nothing matches, return:
     const responseText = await generateTextWithFailover(prompt, undefined, true);
     const parsed = DomainsSchema.parse(parseLlmJson(responseText));
     const resDomains = parsed.domains.filter((d) => FIXED_DOMAINS.includes(d));
-    console.log(`LLM [classifyEntryDomains]: ${Date.now() - t0}ms`);
+    logger.debug('Classified entry domains', { ms: Date.now() - t0 });
     return resDomains;
   } catch (e) {
-    console.error('Failed to parse domain classification response:', e);
+    logger.error('Failed to parse domain classification response', { err: e });
   }
-  console.log(`LLM [classifyEntryDomains] (failed parse): ${Date.now() - t0}ms`);
   return [];
 }
 
@@ -206,12 +205,12 @@ You MUST respond with a JSON object matching this exact structure (use "name" an
     try {
       const rawJson = parseLlmJson(responseText);
       const validated = IntelligenceOutputSchema.parse(rawJson);
-      console.log(`LLM [generateInsightAndNextTopics]: ${Date.now() - t0}ms`);
+      logger.debug('Generated intelligence insight', { ms: Date.now() - t0 });
       return validated;
     } catch (err) {
       lastErr = err;
       if (attempt === 0) {
-        console.warn('LLM [generateInsightAndNextTopics] validation failed, retrying once...');
+        logger.warn('Intelligence LLM output failed validation; retrying once.');
       }
     }
   }
@@ -267,11 +266,10 @@ Only return links that have strong relevance. If no links are relevant, return:
         otherEntries.some((e) => e.id === link.targetId) &&
         ['depends_on', 'implements', 'relates_to', 'alternative_to'].includes(link.type)
     );
-    console.log(`LLM [extractSemanticLinks]: ${Date.now() - t0}ms`);
+    logger.debug('Extracted semantic links', { ms: Date.now() - t0, count: validLinks.length });
     return validLinks;
   } catch (e) {
-    console.error('Failed to parse semantic links:', e);
+    logger.error('Failed to parse semantic links response', { err: e });
   }
-  console.log(`LLM [extractSemanticLinks] (failed parse): ${Date.now() - t0}ms`);
   return [];
 }

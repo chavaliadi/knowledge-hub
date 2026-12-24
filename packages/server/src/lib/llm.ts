@@ -1,4 +1,5 @@
 import './env';
+import { logger } from './logger';
 
 export type SupportedGroqModel = 'openai/gpt-oss-120b' | 'llama-3.3-70b-versatile';
 
@@ -64,17 +65,17 @@ export async function generateTextWithFailover(
         const result = (await response.json()) as any;
         const content = result?.choices?.[0]?.message?.content;
         if (content) {
-          console.log(`LLM Service: Answered by Groq (primary, ${GROQ_MODEL}).`);
+          logger.info(`LLM answered by Groq (primary, ${GROQ_MODEL}).`);
           return content;
         }
-        console.warn('Groq returned 200 OK with empty content. Falling back to Gemini.');
+        logger.warn('Groq returned empty content; falling back to Gemini.');
         if (!geminiKey) {
           throw new Error('Groq returned an empty response and no Gemini fallback key is configured.');
         }
       } else {
         const errorText = await response.text();
         const status = response.status;
-        console.warn(`Groq generation failed (HTTP ${status}).`);
+        logger.warn(`Groq generation failed (HTTP ${status}).`);
 
         // 400 / 403 -> client/config error — do NOT failover, surface immediately
         if (status === 400 || status === 403) {
@@ -84,17 +85,17 @@ export async function generateTextWithFailover(
         if (!geminiKey) {
           throw new Error(`Groq API error (HTTP ${status}) and no Gemini fallback key configured.`);
         }
-        console.warn(`Groq returned HTTP ${status} — falling back to Gemini.`);
+        logger.warn(`Falling back to Gemini after Groq HTTP ${status}.`);
       }
     } catch (err: any) {
       if (err?.message?.includes('Groq client error')) {
         throw err;
       }
-      console.error('Groq generation error:', err?.message || err);
+      logger.error('Groq generation error', { err });
       if (!geminiKey) {
         throw err;
       }
-      console.warn('Groq request failed — falling back to Gemini.');
+      logger.warn('Falling back to Gemini after Groq request error.');
     }
   }
 
@@ -138,8 +139,8 @@ export async function generateTextWithFailover(
       throw new Error('Gemini API returned 200 OK with empty text content.');
     }
 
-    console.log(
-      `LLM Service: Answered by Gemini (${groqAttempted ? 'fallback' : 'primary'}, gemini-2.5-flash).`
+    logger.info(
+      `LLM answered by Gemini (${groqAttempted ? 'fallback' : 'primary'}, gemini-2.5-flash).`
     );
     return text;
   }

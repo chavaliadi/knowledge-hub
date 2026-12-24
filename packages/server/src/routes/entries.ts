@@ -8,6 +8,7 @@ import { rebuildEntryChunks } from '../lib/chunks';
 import { rebuildEntrySemanticLinks } from '../lib/graph';
 import { STORAGE_BUCKET, validateAttachmentsForUser } from '../lib/storageSecurity';
 import { formatValidationError } from '../lib/errors';
+import { logger } from '../lib/logger';
 import { validate, type ValidatedRequest } from '../middleware/validate';
 import { idParamSchema } from '../lib/schemas/common';
 import {
@@ -166,10 +167,10 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
         .from(STORAGE_BUCKET)
         .remove(uploadedPaths);
       if (cleanupError) {
-        console.error('Failed to clean up uploaded storage files on rollback:', cleanupError.message);
+        logger.error('Failed to clean up uploaded storage files on rollback', { message: cleanupError.message });
       }
     } catch (cleanupErr: any) {
-      console.error('Unexpected error cleaning up uploaded storage files:', cleanupErr?.message || cleanupErr);
+      logger.error('Unexpected error cleaning up uploaded storage files', { err: cleanupErr });
     }
   };
 
@@ -198,10 +199,9 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
       }
       embeddingVector = await getEmbedding(embedText);
     } catch (embedErr: any) {
-      console.error('Failed to generate embedding for new entry:', embedErr.message);
+      logger.error('Failed to generate embedding for new entry', { err: embedErr });
     }
 
-    // Generate AI Summary and suggested tags (including attachment content preview)
     let aiSummary: string | null = null;
     let aiTags: string[] | null = null;
     try {
@@ -213,15 +213,14 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
       aiSummary = aiResult.summary;
       aiTags = aiResult.tags;
     } catch (aiErr: any) {
-      console.error('Failed to generate AI summary/tags for entry:', aiErr.message);
+      logger.error('Failed to generate AI summary/tags for entry', { err: aiErr });
     }
 
-    // Generate domains classification using Gemini
     let entryDomains: string[] | null = null;
     try {
       entryDomains = await classifyEntryDomains(title, content, type);
     } catch (classErr: any) {
-      console.error('Failed to classify entry domains:', classErr.message);
+      logger.error('Failed to classify entry domains', { err: classErr });
     }
 
     // 1. Insert Entry
@@ -306,10 +305,9 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
         attachmentsText
       );
     } catch (chunkErr: any) {
-      console.error(`Failed to build chunks for entry ${newEntry.id}:`, chunkErr.message);
+      logger.error('Failed to build chunks for entry', { entryId: newEntry.id, err: chunkErr });
     }
 
-    // 3.6. Rebuild semantic concept connections
     try {
       await rebuildEntrySemanticLinks(
         supabase,
@@ -319,7 +317,7 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
         content || null
       );
     } catch (linkErr: any) {
-      console.error(`Failed to build concept links for entry ${newEntry.id}:`, linkErr.message);
+      logger.error('Failed to build concept links for entry', { entryId: newEntry.id, err: linkErr });
     }
 
     // 4. Fetch complete populated entry
@@ -409,7 +407,7 @@ router.put('/:id', validate({ params: idParamSchema, body: updateEntryBodySchema
           }
           embeddingVector = await getEmbedding(embedText);
         } catch (embedErr: any) {
-          console.error('Failed to regenerate embedding on update:', embedErr.message);
+          logger.error('Failed to regenerate embedding on update', { entryId, err: embedErr });
         }
 
         try {
@@ -421,13 +419,13 @@ router.put('/:id', validate({ params: idParamSchema, body: updateEntryBodySchema
           aiSummary = aiResult.summary;
           aiTags = aiResult.tags;
         } catch (aiErr: any) {
-          console.error('Failed to regenerate AI summary/tags on update:', aiErr.message);
+          logger.error('Failed to regenerate AI summary/tags on update', { entryId, err: aiErr });
         }
 
         try {
           entryDomains = await classifyEntryDomains(computedTitle, computedContent, computedType);
         } catch (classErr: any) {
-          console.error('Failed to regenerate domains on update:', classErr.message);
+          logger.error('Failed to regenerate domains on update', { entryId, err: classErr });
         }
       }
     }
@@ -540,7 +538,7 @@ router.put('/:id', validate({ params: idParamSchema, body: updateEntryBodySchema
           .remove(deletePaths);
 
         if (storageDeleteError) {
-          console.error('Failed to delete files from storage:', storageDeleteError.message);
+          logger.error('Failed to delete removed attachment files from storage', { entryId, message: storageDeleteError.message });
         }
       }
 
@@ -579,7 +577,7 @@ router.put('/:id', validate({ params: idParamSchema, body: updateEntryBodySchema
           finalAttachmentsText
         );
       } catch (chunkErr: any) {
-        console.error(`Failed to rebuild chunks on update for entry ${entryId}:`, chunkErr.message);
+        logger.error('Failed to rebuild chunks on update', { entryId, err: chunkErr });
       }
 
       try {
@@ -591,7 +589,7 @@ router.put('/:id', validate({ params: idParamSchema, body: updateEntryBodySchema
           finalContent
         );
       } catch (linkErr: any) {
-        console.error(`Failed to rebuild concept links on update for entry ${entryId}:`, linkErr.message);
+        logger.error('Failed to rebuild concept links on update', { entryId, err: linkErr });
       }
     }
 
@@ -658,7 +656,7 @@ router.delete('/:id', validate({ params: idParamSchema }), async (req: Authentic
         .remove(filePaths);
 
       if (storageDeleteError) {
-        console.error('Failed to delete files from storage:', storageDeleteError.message);
+        logger.error('Failed to delete attachment files from storage on entry delete', { entryId: id, message: storageDeleteError.message });
       }
     }
 

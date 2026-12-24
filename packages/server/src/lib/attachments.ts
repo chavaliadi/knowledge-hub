@@ -6,6 +6,7 @@ import {
   isAllowedAttachmentType,
   isWithinAttachmentSizeLimit,
 } from './storageSecurity';
+import { logger } from './logger';
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 
@@ -24,7 +25,7 @@ export async function extractTextFromAttachment(
 ): Promise<string> {
   try {
     if (!isAllowedAttachmentType(mimeType, fileName)) {
-      console.warn(`Skipping attachment extraction for disallowed type: ${fileName} (${mimeType})`);
+      logger.warn('Skipping attachment extraction for disallowed type', { mimeType });
       return '';
     }
 
@@ -38,22 +39,17 @@ export async function extractTextFromAttachment(
       return '';
     }
 
-    console.log(`Extracting text from attachment: ${fileName} (${mimeType})`);
-
-    // 1. Download file buffer from Supabase Storage
     const { data: blob, error: downloadError } = await supabaseClient.storage
       .from(STORAGE_BUCKET)
       .download(filePath);
 
     if (downloadError || !blob) {
-      console.error(`Failed to download attachment ${filePath}:`, downloadError?.message || 'Empty response blob');
+      logger.error('Failed to download attachment for extraction', { message: downloadError?.message || 'Empty response blob' });
       return '';
     }
 
     if (typeof blob.size === 'number' && !isWithinAttachmentSizeLimit(blob.size)) {
-      console.warn(
-        `Skipping attachment extraction for ${fileName}: size ${blob.size} exceeds ${MAX_ATTACHMENT_BYTES} bytes.`
-      );
+      logger.warn('Skipping oversized attachment extraction', { sizeBytes: blob.size, maxBytes: MAX_ATTACHMENT_BYTES });
       return '';
     }
 
@@ -61,32 +57,28 @@ export async function extractTextFromAttachment(
     const buffer = Buffer.from(arrayBuffer);
 
     if (!isWithinAttachmentSizeLimit(buffer.length)) {
-      console.warn(
-        `Skipping attachment extraction for ${fileName}: downloaded buffer (${buffer.length} bytes) exceeds ${MAX_ATTACHMENT_BYTES} bytes.`
-      );
+      logger.warn('Skipping oversized downloaded attachment buffer', { sizeBytes: buffer.length, maxBytes: MAX_ATTACHMENT_BYTES });
       return '';
     }
 
-    // 2. Local PDF extraction using PDFParse v2 API
     if (isPdf) {
       try {
         const uint8Array = new Uint8Array(buffer);
         const parser = new PDFParse({ data: uint8Array });
         const parsedPdf = await parser.getText();
         await parser.destroy();
-        console.log(`Successfully extracted ${parsedPdf.text.length} characters from PDF ${fileName}`);
+        logger.debug('Extracted text from PDF attachment', { chars: (parsedPdf.text || '').length });
         return parsedPdf.text || '';
       } catch (pdfErr: any) {
-        console.error(`Failed local PDF text parsing for ${fileName}:`, pdfErr.message || pdfErr);
+        logger.error('Local PDF parsing failed', { err: pdfErr });
         return '';
       }
     }
 
-    // 3. Gemini Multimodal Image OCR
     if (isImage) {
       const apiKey = process.env.GEMINI_API_KEY || GEMINI_API_KEY;
       if (!apiKey) {
-        console.warn('GEMINI_API_KEY is missing. Skipping image OCR.');
+        logger.warn('GEMINI_API_KEY is missing; skipping image OCR.');
         return '';
       }
 
@@ -121,20 +113,19 @@ export async function extractTextFromAttachment(
       });
 
       if (!response.ok) {
-        const errText = await response.text();
-        console.error(`Gemini image OCR failed for ${fileName}:`, response.status, errText);
+        logger.error('Gemini image OCR request failed', { status: response.status });
         return '';
       }
 
       const result = (await response.json()) as any;
       const extractedText = result?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      console.log(`Successfully extracted ${extractedText.length} characters from Image ${fileName} via Gemini OCR`);
+      logger.debug('Extracted text from image via Gemini OCR', { chars: extractedText.length });
       return extractedText;
     }
 
     return '';
   } catch (err: any) {
-    console.error(`Failed to process attachment text indexing for ${fileName}:`, err.message || err);
+    logger.error('Attachment text extraction failed', { err });
     return '';
   }
 }
