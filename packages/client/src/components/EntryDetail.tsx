@@ -8,6 +8,7 @@ import {
 import TagBadge from './TagBadge';
 import { supabase } from '../lib/supabase';
 import { safeUrl } from '../lib/safeUrl';
+import { yamlEscape } from '../lib/yaml';
 import { api } from '../lib/api';
 
 interface EntryDetailProps {
@@ -80,21 +81,39 @@ export default function EntryDetail({
   const [loadingRelated, setLoadingRelated] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
+    setRelatedEntries([]);
+    setLoadingRelated(true);
+
     const fetchRelated = async () => {
-      setLoadingRelated(true);
       try {
         const related = await api.getRelatedEntries(entry.id);
-        setRelatedEntries(related);
+        if (!cancelled) {
+          setRelatedEntries(related);
+        }
       } catch (err) {
-        console.error('Failed to load related entries:', err);
+        if (!cancelled) {
+          console.error('Failed to load related entries:', err);
+        }
       } finally {
-        setLoadingRelated(false);
+        if (!cancelled) {
+          setLoadingRelated(false);
+        }
       }
     };
     fetchRelated();
+
+    return () => {
+      cancelled = true;
+    };
   }, [entry.id]);
 
   useEffect(() => {
+    let cancelled = false;
+    setSignedUrls({});
+    setActivePdfUrl(null);
+    setLightboxImage(null);
+
     const fetchSignedUrls = async () => {
       if (!entry.attachments || entry.attachments.length === 0) return;
       const urls: Record<string, string> = {};
@@ -103,13 +122,17 @@ export default function EntryDetail({
           const { data } = await supabase.storage
             .from('Knowledge-Hub')
             .createSignedUrl(att.file_path, 300); // 5 minutes validity
+          if (cancelled) return;
           if (data?.signedUrl) {
             urls[att.id] = data.signedUrl;
           }
         } catch (err) {
-          console.error('Failed to create signed URL for attachment:', att.id, err);
+          if (!cancelled) {
+            console.error('Failed to create signed URL for attachment:', att.id, err);
+          }
         }
       }
+      if (cancelled) return;
       setSignedUrls(urls);
 
       // Auto-set the first PDF as the active preview
@@ -120,7 +143,11 @@ export default function EntryDetail({
     };
 
     fetchSignedUrls();
-  }, [entry]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [entry.id, entry.attachments]);
 
   const formatDate = (iso: string) =>
     new Date(iso).toLocaleDateString(undefined, {
@@ -157,18 +184,18 @@ export default function EntryDetail({
   };
 
   const handleExportMarkdown = () => {
-    const tagsList = entry.tags.map(t => t.name).join(', ');
-    const aiTagsList = entry.ai_tags?.join(', ') || '';
+    const tagsList = entry.tags.map(t => yamlEscape(t.name)).join(', ');
+    const aiTagsList = entry.ai_tags?.map(t => yamlEscape(t)).join(', ') || '';
     const fileAttachments = entry.attachments?.map(att => `- [${att.file_name}](path: ${att.file_path}) (${(att.file_size/1024/1024).toFixed(2)} MB)`).join('\n') || 'None';
     
     const markdownContent = `---
-title: "${entry.title}"
-type: "${entry.type}"
-collection: "${entry.collection_name || 'None'}"
+title: ${yamlEscape(entry.title)}
+type: ${yamlEscape(entry.type)}
+collection: ${yamlEscape(entry.collection_name || 'None')}
 tags: [${tagsList}]
 ai_tags: [${aiTagsList}]
-created_at: "${entry.created_at}"
-updated_at: "${entry.updated_at}"
+created_at: ${yamlEscape(entry.created_at)}
+updated_at: ${yamlEscape(entry.updated_at)}
 ---
 
 # ${entry.title}

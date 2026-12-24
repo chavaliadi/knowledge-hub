@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { api } from '../lib/api';
 import { Network, ZoomIn, ZoomOut, RotateCcw, Info, Link2 } from 'lucide-react';
 
@@ -40,23 +40,161 @@ export default function GraphView({ onViewEntry }: GraphViewProps) {
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
 
-  // Dragging state
+  // Dragging & simulation lifecycle refs
   const draggedNodeId = useRef<string | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const nodesRef = useRef<Node[]>([]);
+  const linksRef = useRef<Link[]>([]);
+  const animIdRef = useRef<number | null>(null);
+  const settleFramesRef = useRef(0);
+  const isMountedRef = useRef(true);
 
   const width = 800;
   const height = 500;
 
+  useEffect(() => {
+    linksRef.current = links;
+  }, [links]);
+
+  const stopSimulation = useCallback(() => {
+    if (animIdRef.current !== null) {
+      cancelAnimationFrame(animIdRef.current);
+      animIdRef.current = null;
+    }
+  }, []);
+
+  const startSimulation = useCallback(() => {
+    if (nodesRef.current.length === 0) return;
+    settleFramesRef.current = 0;
+    if (animIdRef.current !== null) return;
+
+    const repulsion = 180;
+    const attraction = 0.04;
+    const gravity = 0.015;
+    const damping = 0.82;
+    const targetLength = 120;
+    const settleSpeed = 0.05;
+    const requiredCalmFrames = 12;
+
+    function tick() {
+      if (!isMountedRef.current) {
+        animIdRef.current = null;
+        return;
+      }
+
+      const nextNodes = nodesRef.current.map((n) => ({ ...n }));
+      const currentLinks = linksRef.current;
+
+      // 1. Repulsive forces (all nodes push each other apart)
+      for (let i = 0; i < nextNodes.length; i++) {
+        const u = nextNodes[i];
+        for (let j = i + 1; j < nextNodes.length; j++) {
+          const v = nextNodes[j];
+          const dx = v.x - u.x || 0.1;
+          const dy = v.y - u.y || 0.1;
+          const distSq = dx * dx + dy * dy;
+          const dist = Math.sqrt(distSq);
+
+          if (dist < 400) {
+            const force = repulsion / (distSq + 20);
+            const fx = force * (dx / dist);
+            const fy = force * (dy / dist);
+
+            if (u.id !== draggedNodeId.current) {
+              u.vx -= fx;
+              u.vy -= fy;
+            }
+            if (v.id !== draggedNodeId.current) {
+              v.vx += fx;
+              v.vy += fy;
+            }
+          }
+        }
+      }
+
+      // 2. Attractive link forces
+      currentLinks.forEach((link) => {
+        const sourceNode = nextNodes.find((n) => n.id === link.source);
+        const targetNode = nextNodes.find((n) => n.id === link.target);
+
+        if (sourceNode && targetNode) {
+          const dx = targetNode.x - sourceNode.x || 0.1;
+          const dy = targetNode.y - sourceNode.y || 0.1;
+          const dist = Math.sqrt(dx * dx + dy * dy) || 0.1;
+          const delta = dist - targetLength;
+          const force = delta * attraction;
+          const fx = force * (dx / dist);
+          const fy = force * (dy / dist);
+
+          if (sourceNode.id !== draggedNodeId.current) {
+            sourceNode.vx += fx;
+            sourceNode.vy += fy;
+          }
+          if (targetNode.id !== draggedNodeId.current) {
+            targetNode.vx -= fx;
+            targetNode.vy -= fy;
+          }
+        }
+      });
+
+      // 3. Gravity, damping, boundary constraints, and energy measurement
+      let maxSpeed = 0;
+      nextNodes.forEach((node) => {
+        if (node.id === draggedNodeId.current) return;
+
+        node.vx += (width / 2 - node.x) * gravity;
+        node.vy += (height / 2 - node.y) * gravity;
+
+        node.vx *= damping;
+        node.vy *= damping;
+        node.x += node.vx;
+        node.y += node.vy;
+
+        node.x = Math.max(40, Math.min(width - 40, node.x));
+        node.y = Math.max(40, Math.min(height - 40, node.y));
+
+        const speed = Math.hypot(node.vx, node.vy);
+        if (speed > maxSpeed) maxSpeed = speed;
+      });
+
+      nodesRef.current = nextNodes;
+      setNodes(nextNodes);
+
+      if (draggedNodeId.current === null && maxSpeed < settleSpeed) {
+        settleFramesRef.current += 1;
+        if (settleFramesRef.current >= requiredCalmFrames) {
+          animIdRef.current = null;
+          return;
+        }
+      } else {
+        settleFramesRef.current = 0;
+      }
+
+      animIdRef.current = requestAnimationFrame(tick);
+    }
+
+    animIdRef.current = requestAnimationFrame(tick);
+  }, []);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      stopSimulation();
+    };
+  }, [stopSimulation]);
+
   // Load Graph data
   useEffect(() => {
+    let cancelled = false;
     async function fetchGraph() {
       try {
         setLoading(true);
         const data = await api.getGraphData();
+        if (cancelled) return;
 
-        // Initialize positions in a circular layout to start simulation
-        const initializedNodes = data.nodes.map((node: any, idx: number) => {
-          const angle = (idx / data.nodes.length) * 2 * Math.PI;
+        const initializedNodes = data.nodes.map((node, idx) => {
+          const angle = (idx / Math.max(1, data.nodes.length)) * 2 * Math.PI;
           const radius = 180 + Math.random() * 40;
           return {
             ...node,
@@ -64,120 +202,30 @@ export default function GraphView({ onViewEntry }: GraphViewProps) {
             y: height / 2 + radius * Math.sin(angle),
             vx: 0,
             vy: 0,
-            radius: node.type === 'note' ? 24 : 20 // slightly larger for notes
+            radius: node.type === 'note' ? 24 : 20
           };
         });
 
+        nodesRef.current = initializedNodes;
+        linksRef.current = data.links;
         setNodes(initializedNodes);
         setLinks(data.links);
         setError(null);
+        stopSimulation();
+        startSimulation();
       } catch (err: any) {
+        if (cancelled) return;
         console.error('Failed to load graph data:', err);
         setError('Failed to query knowledge concept graph edges.');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     fetchGraph();
-  }, []);
-
-  // Verlet Integration Physics Loop
-  useEffect(() => {
-    if (nodes.length === 0) return;
-
-    let animId: number;
-    const repulsion = 180;
-    const attraction = 0.04;
-    const gravity = 0.015;
-    const damping = 0.82;
-    const targetLength = 120;
-
-    function tick() {
-      setNodes((currentNodes) => {
-        // Create working copy of nodes
-        const nextNodes = currentNodes.map((n) => ({ ...n }));
-
-        // 1. Repulsive forces (All nodes push each other apart)
-        for (let i = 0; i < nextNodes.length; i++) {
-          const u = nextNodes[i];
-          for (let j = i + 1; j < nextNodes.length; j++) {
-            const v = nextNodes[j];
-            const dx = v.x - u.x || 0.1; // avoid divide by zero
-            const dy = v.y - u.y || 0.1;
-            const distSq = dx * dx + dy * dy;
-            const dist = Math.sqrt(distSq);
-
-            if (dist < 400) {
-              const force = repulsion / (distSq + 20);
-              const fx = force * (dx / dist);
-              const fy = force * (dy / dist);
-
-              // Skip velocity updates for currently dragged node
-              if (u.id !== draggedNodeId.current) {
-                u.vx -= fx;
-                u.vy -= fy;
-              }
-              if (v.id !== draggedNodeId.current) {
-                v.vx += fx;
-                v.vy += fy;
-              }
-            }
-          }
-        }
-
-        // 2. Attractive link forces (Connected nodes pull each other together)
-        links.forEach((link) => {
-          const sourceNode = nextNodes.find((n) => n.id === link.source);
-          const targetNode = nextNodes.find((n) => n.id === link.target);
-
-          if (sourceNode && targetNode) {
-            const dx = targetNode.x - sourceNode.x || 0.1;
-            const dy = targetNode.y - sourceNode.y || 0.1;
-            const dist = Math.sqrt(dx * dx + dy * dy) || 0.1;
-            const delta = dist - targetLength;
-            const force = delta * attraction;
-            const fx = force * (dx / dist);
-            const fy = force * (dy / dist);
-
-            if (sourceNode.id !== draggedNodeId.current) {
-              sourceNode.vx += fx;
-              sourceNode.vy += fy;
-            }
-            if (targetNode.id !== draggedNodeId.current) {
-              targetNode.vx -= fx;
-              targetNode.vy -= fy;
-            }
-          }
-        });
-
-        // 3. Gravity and boundary constraints
-        nextNodes.forEach((node) => {
-          if (node.id === draggedNodeId.current) return;
-
-          // Pull slightly toward center
-          node.vx += (width / 2 - node.x) * gravity;
-          node.vy += (height / 2 - node.y) * gravity;
-
-          // Apply velocity and damping friction
-          node.vx *= damping;
-          node.vy *= damping;
-          node.x += node.vx;
-          node.y += node.vy;
-
-          // Soft viewport constraints
-          node.x = Math.max(40, Math.min(width - 40, node.x));
-          node.y = Math.max(40, Math.min(height - 40, node.y));
-        });
-
-        return nextNodes;
-      });
-
-      animId = requestAnimationFrame(tick);
-    }
-
-    animId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(animId);
-  }, [links, nodes.length]);
+    return () => {
+      cancelled = true;
+    };
+  }, [startSimulation, stopSimulation]);
 
   // Handle Dragging / Panning
   const getMousePos = (e: React.MouseEvent) => {
@@ -192,12 +240,11 @@ export default function GraphView({ onViewEntry }: GraphViewProps) {
 
   const handleMouseDown = (e: React.MouseEvent, node?: Node) => {
     if (node) {
-      // Start node drag
       e.stopPropagation();
       draggedNodeId.current = node.id;
       setSelectedNode(node.id);
+      startSimulation();
     } else {
-      // Start viewport pan
       setIsPanning(true);
       panStart.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
     }
@@ -205,15 +252,15 @@ export default function GraphView({ onViewEntry }: GraphViewProps) {
 
   const handleMouseMove = (e: React.MouseEvent) => {
     if (draggedNodeId.current) {
-      // Update dragged node position directly in mouse coordinates
       const pos = getMousePos(e);
-      setNodes((currentNodes) =>
-        currentNodes.map((n) =>
-          n.id === draggedNodeId.current
-            ? { ...n, x: pos.x, y: pos.y, vx: 0, vy: 0 }
-            : n
-        )
+      const updated = nodesRef.current.map((n) =>
+        n.id === draggedNodeId.current
+          ? { ...n, x: pos.x, y: pos.y, vx: 0, vy: 0 }
+          : n
       );
+      nodesRef.current = updated;
+      setNodes(updated);
+      startSimulation();
     } else if (isPanning) {
       setPan({
         x: e.clientX - panStart.current.x,

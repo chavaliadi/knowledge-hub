@@ -4,6 +4,7 @@ import { X, FileText, Bookmark, Code, Lightbulb, Globe, Plus, UploadCloud, File,
 import TagBadge from './TagBadge';
 import { supabase } from '../lib/supabase';
 import { api } from '../lib/api';
+import { buildEntryPayload } from '../lib/entryPayload';
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_UPLOAD_MIME_TYPES = [
@@ -57,6 +58,7 @@ export default function EntryForm({
   const [type, setType] = useState<EntryType>('note');
   const [content, setContent] = useState('');
   const [url, setUrl] = useState('');
+  const [urlTouched, setUrlTouched] = useState(false);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [collectionId, setCollectionId] = useState<string | null>(null);
   const [isPinned, setIsPinned] = useState(false);
@@ -65,7 +67,8 @@ export default function EntryForm({
   const [showAddTag, setShowAddTag] = useState(false);
   const [error, setError] = useState('');
 
-  const [attachments, setAttachments] = useState<{ id: string; name: string; size: number; mimeType: string; progress: number; status: 'uploading' | 'completed' | 'failed'; file_path?: string }[]>([]);
+  const [attachments, setAttachments] = useState<{ id: string; name: string; size: number; mimeType: string; status: 'uploading' | 'completed' | 'failed'; file_path?: string }[]>([]);
+  const [uploadBatch, setUploadBatch] = useState<{ current: number; total: number } | null>(null);
   const [isDragActive, setIsDragActive] = useState(false);
 
   const [checkingDuplicate, setCheckingDuplicate] = useState(false);
@@ -79,6 +82,7 @@ export default function EntryForm({
       setType(entry.type);
       setContent(entry.content || '');
       setUrl(entry.url || '');
+      setUrlTouched(false);
       setSelectedTagIds(entry.tags.map((t) => t.id));
       setCollectionId(entry.collection_id || null);
       setIsPinned(entry.is_pinned || false);
@@ -88,7 +92,6 @@ export default function EntryForm({
           name: att.file_name,
           size: att.file_size,
           mimeType: att.mime_type,
-          progress: 100,
           status: 'completed',
           file_path: att.file_path
         })));
@@ -100,11 +103,13 @@ export default function EntryForm({
       setType('note');
       setContent('');
       setUrl('');
+      setUrlTouched(false);
       setSelectedTagIds([]);
       setCollectionId(null);
       setIsPinned(false);
       setAttachments([]);
     }
+    setUploadBatch(null);
     setError('');
   }, [entry]);
 
@@ -186,14 +191,21 @@ export default function EntryForm({
       setError(rejectedMessages.join(' '));
     }
 
-    validFiles.forEach(async (file) => {
+    if (validFiles.length === 0) return;
+
+    const total = validFiles.length;
+    setUploadBatch({ current: 1, total });
+
+    for (let i = 0; i < validFiles.length; i++) {
+      const file = validFiles[i];
+      setUploadBatch({ current: i + 1, total });
+
       const fileId = Math.random().toString(36).substring(7);
       const newAtt = {
         id: fileId,
         name: file.name,
         size: file.size,
         mimeType: file.type,
-        progress: 0,
         status: 'uploading' as const
       };
       setAttachments(prev => [...prev, newAtt]);
@@ -203,19 +215,6 @@ export default function EntryForm({
         const uniqueFileName = `${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
         const filePath = `${userId}/${uniqueFileName}`;
 
-        // Simulated progressive upload state transitions
-        let progress = 10;
-        const progressInterval = setInterval(() => {
-          progress += 10;
-          if (progress >= 90) {
-            clearInterval(progressInterval);
-          } else {
-            setAttachments(prev => prev.map(att => 
-              att.id === fileId ? { ...att, progress } : att
-            ));
-          }
-        }, 100);
-
         const { data, error: uploadError } = await supabase.storage
           .from('Knowledge-Hub')
           .upload(filePath, file, {
@@ -223,26 +222,26 @@ export default function EntryForm({
             upsert: false
           });
 
-        clearInterval(progressInterval);
-
         if (uploadError) {
           throw uploadError;
         }
 
-        setAttachments(prev => prev.map(att => 
-          att.id === fileId 
-            ? { ...att, progress: 100, status: 'completed', file_path: data.path } 
+        setAttachments(prev => prev.map(att =>
+          att.id === fileId
+            ? { ...att, status: 'completed', file_path: data.path }
             : att
         ));
       } catch (err: any) {
         console.error('File upload failed:', err);
-        setAttachments(prev => prev.map(att => 
-          att.id === fileId 
-            ? { ...att, status: 'failed' } 
+        setAttachments(prev => prev.map(att =>
+          att.id === fileId
+            ? { ...att, status: 'failed' }
             : att
         ));
       }
-    });
+    }
+
+    setUploadBatch(null);
   };
 
   const handleRemoveAttachment = (id: string) => {
@@ -254,14 +253,16 @@ export default function EntryForm({
     setError('');
     setIsSaving(true);
     try {
-      await onSave({
-        title: title.trim(),
-        content: content.trim(),
+      const payload = buildEntryPayload({
+        title,
+        content,
         type,
-        url: type === 'bookmark' ? url.trim() : '',
+        url,
+        urlTouched,
         tag_ids: selectedTagIds,
         collection_id: collectionId,
         is_pinned: isPinned,
+        existingEntry: entry,
         attachments: attachments
           .filter(att => att.status === 'completed' && att.file_path)
           .map(att => ({
@@ -270,6 +271,11 @@ export default function EntryForm({
             mime_type: att.mimeType,
             file_path: att.file_path!
           }))
+      });
+      await onSave({
+        ...payload,
+        content: payload.content ?? '',
+        url: payload.url ?? '',
       });
     } catch (err: any) {
       setError(err instanceof Error ? err.message : 'Failed to save entry.');
@@ -382,14 +388,16 @@ export default function EntryForm({
             </div>
           </div>
 
-          {/* URL Input (only shown for bookmarks) */}
-          {type === 'bookmark' && (
+          {/* URL Input (required for bookmarks, optional for resources) */}
+          {(type === 'bookmark' || type === 'resource') && (
             <div className="space-y-1.5 animate-in slide-in-from-top-2 duration-150">
-              <label className="text-xs font-bold text-brand-textMuted uppercase tracking-wider">URL *</label>
+              <label className="text-xs font-bold text-brand-textMuted uppercase tracking-wider">
+                {type === 'bookmark' ? 'URL *' : 'URL'}
+              </label>
               <input
                 type="text"
                 value={url}
-                onChange={(e) => { setUrl(e.target.value); setError(''); }}
+                onChange={(e) => { setUrl(e.target.value); setUrlTouched(true); setError(''); }}
                 placeholder="https://example.com"
                 className="block w-full bg-brand-dark border border-brand-border px-3 py-2.5 rounded-xl text-sm text-brand-textMain placeholder-brand-textMuted/40 focus:outline-none focus:border-brand-accent/50 focus:bg-brand-dark/80 transition-all font-medium"
               />
@@ -473,6 +481,14 @@ export default function EntryForm({
               <p className="text-[10px] text-brand-textMuted/65 mt-1">PDF, PNG, JPEG, WebP (Max 10 MB)</p>
             </div>
 
+            {/* Upload Batch Status */}
+            {uploadBatch && (
+              <div className="flex items-center gap-2 text-xs text-brand-accentLight font-semibold px-1">
+                <Loader2 size={12} className="animate-spin" />
+                <span>Uploading file {uploadBatch.current} of {uploadBatch.total}...</span>
+              </div>
+            )}
+
             {/* Attachments List */}
             {attachments.length > 0 && (
               <div className="space-y-2 max-h-40 overflow-y-auto mt-2 p-1">
@@ -490,10 +506,7 @@ export default function EntryForm({
 
                     <div className="flex items-center gap-3">
                       {att.status === 'uploading' && (
-                        <div className="flex items-center gap-1.5 text-brand-accentLight font-bold">
-                          <Loader2 size={12} className="animate-spin" />
-                          <span className="text-[10px]">{att.progress}%</span>
-                        </div>
+                        <Loader2 size={12} className="animate-spin text-brand-accentLight" />
                       )}
                       <button
                         type="button"
