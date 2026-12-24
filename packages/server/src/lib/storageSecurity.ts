@@ -9,7 +9,7 @@ export const ALLOWED_ATTACHMENT_MIME_TYPES = [
   'image/webp',
 ] as const;
 
-export const ALLOWED_ATTACHMENT_EXTENSIONS = [
+const ALLOWED_ATTACHMENT_EXTENSIONS = [
   '.pdf',
   '.png',
   '.jpg',
@@ -17,7 +17,7 @@ export const ALLOWED_ATTACHMENT_EXTENSIONS = [
   '.webp',
 ] as const;
 
-export interface AttachmentValidationFailure {
+interface AttachmentValidationFailure {
   ok: false;
   path: string;
   message: string;

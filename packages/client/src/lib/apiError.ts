@@ -1,4 +1,4 @@
-export interface ApiErrorDetail {
+interface ApiErrorDetail {
   path?: string;
   message?: string;
 }

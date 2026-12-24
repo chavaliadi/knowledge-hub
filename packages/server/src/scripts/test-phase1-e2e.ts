@@ -21,7 +21,7 @@ async function runPhase1E2ETest() {
   let validUserId = '';
   try {
     // 1. Verify schema tables exist
-    const { data: testChunksTable, error: schemaError } = await supabaseAdmin
+    const { error: schemaError } = await supabaseAdmin
       .from('entry_chunks')
       .select('id')
       .limit(1);

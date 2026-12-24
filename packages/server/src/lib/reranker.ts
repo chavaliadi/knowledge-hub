@@ -6,13 +6,13 @@ import { logger } from './logger';
  * Runs CPU-bound ONNX execution in Bun/Node.
  */
 
-export interface RerankerModelOutput {
+interface RerankerModelOutput {
   logits?: {
     data?: ArrayLike<number | bigint>;
   };
 }
 
-export type RerankerTokenizer = (
+type RerankerTokenizer = (
   text: string | string[],
   options: {
     text_pair: string | string[];
@@ -23,7 +23,7 @@ export type RerankerTokenizer = (
   }
 ) => Promise<unknown>;
 
-export type RerankerModel = (inputs: unknown) => Promise<RerankerModelOutput>;
+type RerankerModel = (inputs: unknown) => Promise<RerankerModelOutput>;
 
 export interface RerankerProgressInfo {
   status?: string;

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const ENTRY_TYPES = ['note', 'bookmark', 'snippet', 'idea', 'resource'] as const;
+const ENTRY_TYPES = ['note', 'bookmark', 'snippet', 'idea', 'resource'] as const;
 export type EntryType = (typeof ENTRY_TYPES)[number];
 
 export const entryTypeSchema = z.enum(ENTRY_TYPES);

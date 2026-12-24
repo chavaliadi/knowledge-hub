@@ -8,7 +8,7 @@ let envLoaded = false;
  * Robustly resolves and loads the project's .env file by searching upward
  * from the current working directory, module location, and repository root.
  */
-export function loadEnv(): void {
+function loadEnv(): void {
   if (envLoaded) return;
 
   const candidateDirs = [

@@ -1,4 +1,3 @@
-import { supabaseAdmin } from '../lib/supabase';
 import { getEmbedding } from '../lib/gemini';
 
 // Helper function to calculate cosine similarity between two vectors

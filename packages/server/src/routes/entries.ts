@@ -362,7 +362,7 @@ router.put('/:id', validate({ params: idParamSchema, body: updateEntryBodySchema
     let finalAttachmentsText = '';
     
     if (title !== undefined || type !== undefined || content !== undefined || attachments !== undefined) {
-      const { data: existingEntry, error: fetchErr } = await supabase
+      const { data: existingEntry } = await supabase
         .from('entries')
         .select('title, type, content, attachments(*)')
         .eq('id', entryId)

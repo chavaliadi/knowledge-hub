@@ -16,7 +16,6 @@ import { validate } from '../middleware/validate';
 import { chatBodySchema } from '../lib/schemas/chat';
 import { escapeLikeWildcards } from '../lib/sanitize';
 import { logger } from '../lib/logger';
-import { getErrorMessage } from '../lib/errors';
 import type { EntryRow, MatchChunkRow } from '../types/db';
 
 interface KeywordChunkRow {

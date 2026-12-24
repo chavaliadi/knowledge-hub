@@ -12,7 +12,7 @@ export type Collection = {
   created_at: string;
 };
 
-export type Attachment = {
+type Attachment = {
   id: string;
   user_id: string;
   entry_id: string;
@@ -61,7 +61,7 @@ export type CreateEntryInput = {
   attachments?: CreateAttachmentInput[];
 };
 
-export interface TopicSuggestion {
+interface TopicSuggestion {
   name: string;
   rationale: string;
 }

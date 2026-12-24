@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const IntelligenceTopicSchema = z.object({
+const IntelligenceTopicSchema = z.object({
   name: z.string().trim().min(1),
   rationale: z.string(),
 });
@@ -9,9 +9,6 @@ export const IntelligenceOutputSchema = z.object({
   insight: z.string().trim().min(1),
   topics: z.array(IntelligenceTopicSchema).min(1),
 });
-
-export type IntelligenceTopic = z.infer<typeof IntelligenceTopicSchema>;
-export type IntelligenceOutput = z.infer<typeof IntelligenceOutputSchema>;
 
 export class LlmOutputValidationError extends Error {
   constructor(message: string) {

@@ -64,7 +64,7 @@ app.use(express.json({ limit: "1mb" }));
 app.use(generalLimiter);
 
 // Public healthcheck route
-app.get('/', (req, res) => {
+app.get('/', (_req, res) => {
   res.json({ status: 'ok', service: 'KnowledgeHub API Server' });
 });
 

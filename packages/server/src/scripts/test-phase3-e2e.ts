@@ -27,7 +27,7 @@ async function runPhase3E2ETest() {
 
   try {
     // 1. Verify schema tables exist
-    const { data: testLinksTable, error: schemaError } = await supabaseAdmin
+    const { error: schemaError } = await supabaseAdmin
       .from('concept_links')
       .select('id')
       .limit(1);

@@ -18,27 +18,9 @@ export interface EntryRow {
   updated_at: string;
 }
 
-export interface TagRow {
-  id: string;
-  user_id: string;
-  name: string;
-}
-
-export interface TagSummary {
+interface TagSummary {
   id: string;
   name: string;
-}
-
-export interface CollectionRow {
-  id: string;
-  user_id: string;
-  name: string;
-  created_at: string;
-}
-
-export interface EntryTagRow {
-  entry_id: string;
-  tag_id: string;
 }
 
 export interface AttachmentRow {
@@ -52,16 +34,6 @@ export interface AttachmentRow {
   created_at: string;
 }
 
-export interface EntryChunkRow {
-  id: string;
-  entry_id: string;
-  user_id: string;
-  chunk_index: number;
-  content: string;
-  embedding: number[] | string | null;
-  created_at: string;
-}
-
 export interface ConceptLinkRow {
   id: string;
   source_id: string;
@@ -71,12 +43,12 @@ export interface ConceptLinkRow {
   created_at: string;
 }
 
-export interface IntelligenceTopicRow {
+interface IntelligenceTopicRow {
   name: string;
   rationale: string;
 }
 
-export interface KnowledgeReportRow {
+interface KnowledgeReportRow {
   id: string;
   user_id: string;
   generated_at: string;
@@ -154,11 +126,11 @@ export function formatEntryRecord(entry: EntryWithRelationsRow | null): Formatte
   };
 }
 
-export interface SupabaseErrorLike {
+interface SupabaseErrorLike {
   message: string;
 }
 
-export interface StorageBlobLike {
+interface StorageBlobLike {
   size?: number;
   arrayBuffer(): Promise<ArrayBufferLike>;
 }
@@ -183,7 +155,7 @@ export interface ChunksDbClient {
   };
 }
 
-export interface IntelligenceQueryResult<T> {
+interface IntelligenceQueryResult<T> {
   data: T | null;
   error: SupabaseErrorLike | null;
 }
