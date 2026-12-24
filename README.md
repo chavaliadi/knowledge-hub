@@ -654,13 +654,24 @@ A suite of validation scripts is available to test core features and regressions
   bun run --cwd packages/server src/scripts/test-phase3-e2e.ts
   ```
 
+### Code quality gates
+CI runs four offline checks on every push and pull request in [.github/workflows/test.yml](.github/workflows/test.yml). Run the same checks locally:
+```bash
+bun run typecheck
+bun --cwd packages/client build
+bun test packages/server packages/client/src/lib scripts/check-slop.test.ts
+bun run check:slop
+```
+`check:slop` scans server runtime files and `packages/client/src` (excluding tests and `src/scripts`) for `console.log`/`debug`/`info` outside `logger.ts`, explicit `any`, unexplained `@ts-ignore`/`@ts-expect-error`, `TODO`/`FIXME`, and commented-out code statements. Lines ending with `// allow: <reason>` are permitted and counted in the summary.
+
 ### Continuous Integration
 Automated verification runs on every push and pull request via a single GitHub Actions workflow ([.github/workflows/test.yml](.github/workflows/test.yml)):
 * **Always runs (no secrets required)** — `Typecheck, Build, and Offline Tests`:
   * `bun install --frozen-lockfile`
   * `bun run typecheck`
   * `bun --cwd packages/client build`
-  * `bun test packages/server packages/client/src/lib` (offline unit tests covering server helpers, validation, security, and pure client helpers)
+  * `bun test packages/server packages/client/src/lib scripts/check-slop.test.ts` (offline unit tests covering server helpers, validation, security, pure client helpers, and the slop guard)
+  * `bun run check:slop` (static slop guard)
   * `bun run --cwd packages/server test:failover` (offline Groq-to-Gemini failover smoke test)
 * **Skipped without secrets** — `Integration Tests (requires secrets)`:
   * Runs only when `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `GEMINI_API_KEY` repository secrets are configured (`GROQ_API_KEY` is optional).

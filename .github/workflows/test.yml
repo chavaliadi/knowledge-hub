@@ -30,7 +30,10 @@ jobs:
         run: bun --cwd packages/client build
 
       - name: Run offline unit tests
-        run: bun test packages/server packages/client/src/lib
+        run: bun test packages/server packages/client/src/lib scripts/check-slop.test.ts
+
+      - name: Run slop guard
+        run: bun run check:slop
 
       - name: Run offline LLM failover test
         run: bun run --cwd packages/server test:failover
