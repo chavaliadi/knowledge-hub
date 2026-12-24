@@ -168,18 +168,14 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
     is_pinned?: boolean;
     attachments?: any[];
   }) => {
-    try {
-      if (editingEntry) {
-        await api.updateEntry(editingEntry.id, input);
-      } else {
-        await api.createEntry(input);
-      }
-      setIsFormOpen(false);
-      setEditingEntry(null);
-      loadData();
-    } catch (err) {
-      console.error('Failed to save entry:', err);
+    if (editingEntry) {
+      await api.updateEntry(editingEntry.id, input);
+    } else {
+      await api.createEntry(input);
     }
+    setIsFormOpen(false);
+    setEditingEntry(null);
+    loadData();
   };
 
   const handleDeleteEntry = async (id: string) => {

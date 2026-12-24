@@ -123,12 +123,11 @@ async function runPhase3E2ETest() {
     console.log(`- Retrieved ${links ? links.length : 0} links for Entry B.`);
 
     const foundTargetLink = (links || []).find(l => l.target_id === entryIdA);
+    console.log('INFORMATIONAL (LLM output is non-deterministic)');
     if (foundTargetLink) {
-      console.log(`✔ Link verified: created relationship "${foundTargetLink.relationship_type}" connecting Kubernetes ➔ Docker.`);
-      console.log('\n🎉 [PASS] Phase 3 backend verification completed successfully.');
+      console.log(`  Observed link "${foundTargetLink.relationship_type}" connecting Kubernetes -> Docker.`);
     } else {
-      console.warn('\n⚠ [WARNING] Gemini did not establish a link. This can happen due to non-deterministic model outputs.');
-      console.log('Ensure Entry A was successfully indexed and is visible to the list search.');
+      console.warn('  No link established for Entry B in this run.');
     }
 
     // 8. Cleanup

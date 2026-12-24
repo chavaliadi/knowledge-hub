@@ -29,8 +29,8 @@ jobs:
       - name: Build client
         run: bun --cwd packages/client build
 
-      - name: Run offline server unit tests
-        run: bun test packages/server
+      - name: Run offline unit tests
+        run: bun test packages/server packages/client/src/lib
 
       - name: Run offline LLM failover test
         run: bun run --cwd packages/server test:failover

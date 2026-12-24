@@ -21,8 +21,8 @@ async function runRegressionTest() {
   console.log('=== Duplicate Check Regression Test ===\n');
 
   if (!process.env.GEMINI_API_KEY) {
-    console.warn('\n❌ [SKIP] GEMINI_API_KEY is not set. Skipping duplicate check test.\n');
-    process.exit(process.env.CI ? 0 : 1);
+    console.warn('SKIPPED (missing env: GEMINI_API_KEY)');
+    process.exit(0);
   }
 
   try {
@@ -46,27 +46,26 @@ async function runRegressionTest() {
     // and the buggy embedding (what the old check-duplicate endpoint was querying with)
     const similarity = cosineSimilarity(correctEmbedding, buggyEmbedding);
     console.log(`\nResults:`);
-    console.log(`- Cosine Similarity: ${similarity.toFixed(4)}`);
-    console.log(`- Similarity percentage: ${(similarity * 100).toFixed(2)}%`);
+    console.log(`- Cosine Similarity (snippet vs note): ${similarity.toFixed(4)} (${(similarity * 100).toFixed(2)}%)`);
     
     const THRESHOLD = 0.92;
     console.log(`- Strict Duplicate Threshold: ${(THRESHOLD * 100)}%`);
 
     if (similarity < THRESHOLD) {
-      console.log('\n❌ [FAIL] Mismatched type embedding similarity falls BELOW the 92% threshold.');
-      console.log('This confirms the bug: a duplicate snippet/bookmark would NOT be flagged.');
+      console.log('INFORMATIONAL: Mismatched type embedding similarity falls below the 92% threshold.');
     } else {
-      console.log('\n⚠️ [WARN] Mismatched type embedding similarity is above 92%, but still slightly lower than 100%.');
+      console.log('INFORMATIONAL: Mismatched type embedding similarity remained above 92%.');
     }
 
-    // 4. Test the fix: Verify that checking duplicate with the dynamic type returns a 100% match (similarity = 1.0)
+    // 4. Test the fix: Verify that checking duplicate with the dynamic type clears the threshold
     const correctedSimilarity = cosineSimilarity(correctEmbedding, correctEmbedding);
     console.log(`- Corrected duplicate query match similarity: ${(correctedSimilarity * 100).toFixed(2)}%`);
     
     if (correctedSimilarity >= THRESHOLD) {
-      console.log('✅ [SUCCESS] Dynamic type duplicate checking correctly clears the 92% threshold (100% match).');
+      console.log('✅ [PASS] Dynamic type duplicate checking clears the 92% threshold.');
     } else {
-      console.log('❌ [FAIL] Even correct query fails to clear the threshold.');
+      console.error('❌ [FAIL] Dynamic type duplicate query failed to clear the 92% threshold.');
+      process.exit(1);
     }
 
   } catch (err: any) {

@@ -38,7 +38,7 @@ interface EntryFormProps {
     collection_id?: string | null;
     is_pinned?: boolean;
     attachments?: any[];
-  }) => void;
+  }) => Promise<void> | void;
   onClose: () => void;
   onCreateTag: (name: string) => Promise<Tag>;
   onOpenEntry?: (entry: Entry) => void;
@@ -69,6 +69,7 @@ export default function EntryForm({
   const [isDragActive, setIsDragActive] = useState(false);
 
   const [checkingDuplicate, setCheckingDuplicate] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [duplicateWarning, setDuplicateWarning] = useState<Entry | null>(null);
 
   // Populate form if editing
@@ -108,6 +109,7 @@ export default function EntryForm({
   }, [entry]);
 
   const handleToggleTag = (tagId: string) => {
+    setError('');
     if (selectedTagIds.includes(tagId)) {
       setSelectedTagIds(selectedTagIds.filter((id) => id !== tagId));
     } else {
@@ -244,27 +246,36 @@ export default function EntryForm({
   };
 
   const handleRemoveAttachment = (id: string) => {
+    setError('');
     setAttachments(prev => prev.filter(att => att.id !== id));
   };
 
-  const executeSave = () => {
-    onSave({
-      title: title.trim(),
-      content: content.trim(),
-      type,
-      url: type === 'bookmark' ? url.trim() : '',
-      tag_ids: selectedTagIds,
-      collection_id: collectionId,
-      is_pinned: isPinned,
-      attachments: attachments
-        .filter(att => att.status === 'completed' && att.file_path)
-        .map(att => ({
-          file_name: att.name,
-          file_size: att.size,
-          mime_type: att.mimeType,
-          file_path: att.file_path!
-        }))
-    });
+  const executeSave = async () => {
+    setError('');
+    setIsSaving(true);
+    try {
+      await onSave({
+        title: title.trim(),
+        content: content.trim(),
+        type,
+        url: type === 'bookmark' ? url.trim() : '',
+        tag_ids: selectedTagIds,
+        collection_id: collectionId,
+        is_pinned: isPinned,
+        attachments: attachments
+          .filter(att => att.status === 'completed' && att.file_path)
+          .map(att => ({
+            file_name: att.name,
+            file_size: att.size,
+            mime_type: att.mimeType,
+            file_path: att.file_path!
+          }))
+      });
+    } catch (err: any) {
+      setError(err instanceof Error ? err.message : 'Failed to save entry.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -298,7 +309,7 @@ export default function EntryForm({
       }
     }
 
-    executeSave();
+    await executeSave();
   };
 
   const typesList: { value: EntryType; label: string; icon: React.ReactNode }[] = [
@@ -332,19 +343,13 @@ export default function EntryForm({
 
         {/* Content Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
-          {error && (
-            <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-400 font-medium">
-              {error}
-            </div>
-          )}
-
           {/* Title */}
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-brand-textMuted uppercase tracking-wider">Title *</label>
             <input
               type="text"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => { setTitle(e.target.value); setError(''); }}
               placeholder="e.g. Redis Queue Architecture"
               className="block w-full bg-brand-dark border border-brand-border px-3 py-2.5 rounded-xl text-sm text-brand-textMain placeholder-brand-textMuted/40 focus:outline-none focus:border-brand-accent/50 focus:bg-brand-dark/80 transition-all font-medium"
               autoFocus
@@ -361,7 +366,7 @@ export default function EntryForm({
                   <button
                     key={t.value}
                     type="button"
-                    onClick={() => setType(t.value)}
+                    onClick={() => { setType(t.value); setError(''); }}
                     className={`flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-xl border text-[11px] font-semibold transition-all select-none
                       ${isSelected
                         ? 'bg-brand-accent/10 border-brand-accent/50 text-brand-accentLight shadow-inner shadow-brand-accent/5'
@@ -384,7 +389,7 @@ export default function EntryForm({
               <input
                 type="text"
                 value={url}
-                onChange={(e) => setUrl(e.target.value)}
+                onChange={(e) => { setUrl(e.target.value); setError(''); }}
                 placeholder="https://example.com"
                 className="block w-full bg-brand-dark border border-brand-border px-3 py-2.5 rounded-xl text-sm text-brand-textMain placeholder-brand-textMuted/40 focus:outline-none focus:border-brand-accent/50 focus:bg-brand-dark/80 transition-all font-medium"
               />
@@ -398,7 +403,7 @@ export default function EntryForm({
             </label>
             <textarea
               value={content}
-              onChange={(e) => setContent(e.target.value)}
+              onChange={(e) => { setContent(e.target.value); setError(''); }}
               placeholder={type === 'snippet' ? 'paste code here...' : 'write notes or summary...'}
               rows={type === 'snippet' ? 6 : 4}
               className="block w-full bg-brand-dark border border-brand-border px-3 py-2.5 rounded-xl text-sm text-brand-textMain placeholder-brand-textMuted/40 focus:outline-none focus:border-brand-accent/50 focus:bg-brand-dark/80 transition-all font-mono font-medium"
@@ -410,7 +415,7 @@ export default function EntryForm({
             <label className="text-xs font-bold text-brand-textMuted uppercase tracking-wider">Collection</label>
             <select
               value={collectionId || ''}
-              onChange={(e) => setCollectionId(e.target.value || null)}
+              onChange={(e) => { setCollectionId(e.target.value || null); setError(''); }}
               className="block w-full bg-brand-dark border border-brand-border px-3 py-2.5 rounded-xl text-sm text-brand-textMain placeholder-brand-textMuted/40 focus:outline-none focus:border-brand-accent/50 focus:bg-brand-dark/80 transition-all font-medium"
             >
               <option value="">No Collection</option>
@@ -428,7 +433,7 @@ export default function EntryForm({
               type="checkbox"
               id="isPinned"
               checked={isPinned}
-              onChange={(e) => setIsPinned(e.target.checked)}
+              onChange={(e) => { setIsPinned(e.target.checked); setError(''); }}
               className="rounded bg-brand-dark border-brand-border text-brand-accent focus:ring-brand-accent/50 h-4 w-4"
             />
             <label 
@@ -560,22 +565,29 @@ export default function EntryForm({
         </form>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-end gap-3 p-5 border-t border-brand-border/40 bg-brand-card/25">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 border border-brand-border text-sm text-brand-textMuted hover:text-brand-textMain hover:bg-brand-card rounded-xl font-semibold transition-all select-none"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={checkingDuplicate}
-            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:pointer-events-none text-sm text-white font-semibold rounded-xl shadow-lg shadow-indigo-600/10 hover:shadow-indigo-600/20 hover:scale-[1.01] transition-all select-none flex items-center gap-1.5"
-          >
-            {checkingDuplicate && <Loader2 size={14} className="animate-spin text-white" />}
-            <span>{entry ? 'Save Changes' : checkingDuplicate ? 'Checking duplicates...' : 'Save Entry'}</span>
-          </button>
+        <div className="p-5 border-t border-brand-border/40 bg-brand-card/25 space-y-3">
+          {error && (
+            <div role="alert" className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-400 font-medium">
+              {error}
+            </div>
+          )}
+          <div className="flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 border border-brand-border text-sm text-brand-textMuted hover:text-brand-textMain hover:bg-brand-card rounded-xl font-semibold transition-all select-none"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSubmit}
+              disabled={checkingDuplicate || isSaving}
+              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:pointer-events-none text-sm text-white font-semibold rounded-xl shadow-lg shadow-indigo-600/10 hover:shadow-indigo-600/20 hover:scale-[1.01] transition-all select-none flex items-center gap-1.5"
+            >
+              {(checkingDuplicate || isSaving) && <Loader2 size={14} className="animate-spin text-white" />}
+              <span>{isSaving ? 'Saving...' : entry ? 'Save Changes' : checkingDuplicate ? 'Checking duplicates...' : 'Save Entry'}</span>
+            </button>
+          </div>
         </div>
       </div>
 

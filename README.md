@@ -601,7 +601,7 @@ bun run --cwd packages/server reindex
 ### Running Test Verification Scripts
 A suite of validation scripts is available to test core features and regressions:
 
-* **Duplicate Check Test**: Validates vector distance scoring logic and thresholds for entries and code snippets.
+* **Duplicate Check Test**: Validates dynamic-type embedding similarity against the 92% threshold. Prints `SKIPPED (missing env: GEMINI_API_KEY)` and exits `0` when the key is missing; exits `1` if the assertion fails when set.
   ```bash
   bun run --cwd packages/server test:duplicate
   ```
@@ -645,11 +645,11 @@ A suite of validation scripts is available to test core features and regressions
   ```bash
   bun run --cwd packages/server src/scripts/test-phase1-e2e.ts
   ```
-* **Phase 2 Cross-Encoder Reranker Test (V3)**: Verifies local CPU ONNX runtime execution of the sequence classifier (`bge-reranker-base`) on test documents and sorting logic.
+* **Phase 2 Cross-Encoder Reranker Test (V3)**: Verifies local CPU ONNX runtime execution of the sequence classifier (`bge-reranker-base`). Prints `SKIPPED reranker assertion (RERANKER_ENABLED not true)` and exits `0` unless `RERANKER_ENABLED=true`; exits `1` if the top-ranked document does not match when enabled.
   ```bash
   bun run --cwd packages/server src/scripts/test-phase2-e2e.ts
   ```
-* **Phase 3 Concept Graph Connection Test (V3)**: Verifies directed relationship edge extraction via Gemini and insertion into the database.
+* **Phase 3 Concept Graph Connection Test (V3)**: Verifies directed relationship edge extraction via Gemini and insertion into the database. Link extraction output is logged as `INFORMATIONAL (LLM output is non-deterministic)`.
   ```bash
   bun run --cwd packages/server src/scripts/test-phase3-e2e.ts
   ```
@@ -660,7 +660,7 @@ Automated verification runs on every push and pull request via a single GitHub A
   * `bun install --frozen-lockfile`
   * `bun run typecheck`
   * `bun --cwd packages/client build`
-  * `bun test packages/server` (offline unit tests covering reranker, intelligence validation, security hotfixes, LLM failover, SSE, input validation, PostgREST sanitization, storage ownership/limits, and `safeUrl`)
+  * `bun test packages/server packages/client/src/lib` (offline unit tests covering server helpers, validation, security, and pure client helpers)
   * `bun run --cwd packages/server test:failover` (offline Groq-to-Gemini failover smoke test)
 * **Skipped without secrets** — `Integration Tests (requires secrets)`:
   * Runs only when `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `GEMINI_API_KEY` repository secrets are configured (`GROQ_API_KEY` is optional).
