@@ -213,7 +213,7 @@ export default function GraphView({ onViewEntry }: GraphViewProps) {
         setError(null);
         stopSimulation();
         startSimulation();
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (cancelled) return;
         console.error('Failed to load graph data:', err);
         setError('Failed to query knowledge concept graph edges.');

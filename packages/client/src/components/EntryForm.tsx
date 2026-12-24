@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Entry, Tag, EntryType, Collection } from '../lib/types';
+import { Entry, Tag, EntryType, Collection, CreateAttachmentInput } from '../lib/types';
 import { X, FileText, Bookmark, Code, Lightbulb, Globe, Plus, UploadCloud, File, Trash, Loader2, AlertTriangle } from 'lucide-react';
 import TagBadge from './TagBadge';
 import { supabase } from '../lib/supabase';
@@ -38,7 +38,7 @@ interface EntryFormProps {
     tag_ids: string[];
     collection_id?: string | null;
     is_pinned?: boolean;
-    attachments?: any[];
+    attachments?: CreateAttachmentInput[];
   }) => Promise<void> | void;
   onClose: () => void;
   onCreateTag: (name: string) => Promise<Tag>;
@@ -132,8 +132,8 @@ export default function EntryForm({
         }
         setNewTagName('');
         setShowAddTag(false);
-      } catch (err) {
-        console.error(err);
+      } catch {
+        // Tag creation failure is ignored silently in inline picker
       }
     }
   };
@@ -231,7 +231,7 @@ export default function EntryForm({
             ? { ...att, status: 'completed', file_path: data.path }
             : att
         ));
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error('File upload failed:', err);
         setAttachments(prev => prev.map(att =>
           att.id === fileId
@@ -277,7 +277,7 @@ export default function EntryForm({
         content: payload.content ?? '',
         url: payload.url ?? '',
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to save entry.');
     } finally {
       setIsSaving(false);
@@ -308,8 +308,8 @@ export default function EntryForm({
           setCheckingDuplicate(false);
           return; // Stop execution to show duplicate alert modal
         }
-      } catch (err) {
-        console.error('Failed to run duplicate check:', err);
+      } catch {
+        // Proceed with save when duplicate check is unavailable
       } finally {
         setCheckingDuplicate(false);
       }

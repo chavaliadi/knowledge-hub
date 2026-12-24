@@ -1,19 +1,7 @@
 import { useState, useEffect } from 'react';
 import { api } from '../lib/api';
 import { Brain, Sparkles, Loader2, RefreshCw, HelpCircle, Award, Compass, Layout } from 'lucide-react';
-
-interface TopicSuggestion {
-  name: string;
-  rationale: string;
-}
-
-interface IntelligenceReport {
-  overall_score: number;
-  domain_scores: Record<string, number>;
-  missing_topics: TopicSuggestion[];
-  insights: string;
-  generated_at: string;
-}
+import type { IntelligenceReport } from '../lib/types';
 
 export default function IntelligenceDashboard() {
   const [report, setReport] = useState<IntelligenceReport | null>(null);
@@ -33,8 +21,12 @@ export default function IntelligenceDashboard() {
     try {
       const data = await api.getIntelligenceReport(forceRefresh);
       setReport(data);
-    } catch (err: any) {
-      setError(err.message || 'Failed to fetch intelligence report. Make sure database migrations are applied.');
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Failed to fetch intelligence report. Make sure database migrations are applied.'
+      );
     } finally {
       setLoading(false);
       setRefreshing(false);

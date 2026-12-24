@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Entry, Tag, EntryType, Collection } from '../lib/types';
+import { Entry, Tag, EntryType, Collection, CreateAttachmentInput } from '../lib/types';
 import { api } from '../lib/api';
 import Sidebar from '../components/Sidebar';
 import TypeFilter from '../components/TypeFilter';
@@ -91,8 +91,8 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
         : fetchedEntries;
 
       setEntries(sortEntries(filtered, sortOrder));
-    } catch (err) {
-      console.error('Failed to load dashboard data:', err);
+    } catch {
+      // Leave current entries list unchanged on transient load failure
     } finally {
       setLoading(false);
     }
@@ -138,8 +138,8 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
       await api.createCollection(name);
       const fetchedCols = await api.getCollections();
       setCollections(fetchedCols);
-    } catch (err) {
-      console.error('Failed to create collection:', err);
+    } catch {
+      // Keep existing collections list unchanged
     }
   };
 
@@ -152,8 +152,8 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
       const fetchedCols = await api.getCollections();
       setCollections(fetchedCols);
       loadData();
-    } catch (err) {
-      console.error('Failed to delete collection:', err);
+    } catch {
+      // Keep existing collections list unchanged
     }
   };
 
@@ -166,7 +166,7 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
     tag_ids: string[];
     collection_id?: string | null;
     is_pinned?: boolean;
-    attachments?: any[];
+    attachments?: CreateAttachmentInput[];
   }) => {
     if (editingEntry) {
       await api.updateEntry(editingEntry.id, input);
@@ -196,8 +196,8 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
       // Update the detailEntry in place if it's open
       setDetailEntry((prev) => prev?.id === id ? { ...prev, is_pinned: !prev.is_pinned } : prev);
       loadData();
-    } catch (err) {
-      console.error('Failed to toggle pin:', err);
+    } catch {
+      // Keep existing pin state unchanged
     }
   };
 

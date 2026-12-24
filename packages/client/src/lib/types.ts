@@ -60,3 +60,16 @@ export type CreateEntryInput = {
   is_pinned?: boolean;
   attachments?: CreateAttachmentInput[];
 };
+
+export interface TopicSuggestion {
+  name: string;
+  rationale: string;
+}
+
+export interface IntelligenceReport {
+  overall_score: number;
+  domain_scores: Record<string, number>;
+  missing_topics: TopicSuggestion[];
+  insights: string;
+  generated_at: string;
+}

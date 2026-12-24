@@ -1,4 +1,4 @@
-import { Entry, Tag, Collection, CreateEntryInput } from './types';
+import { Entry, Tag, Collection, CreateEntryInput, IntelligenceReport } from './types';
 import { supabase } from './supabase';
 import { createApiError, formatClientRequestError } from './apiError';
 
@@ -220,7 +220,7 @@ export const api = {
   },
 
   // Intelligence Dashboard API
-  getIntelligenceReport: async (refresh?: boolean): Promise<any> => {
+  getIntelligenceReport: async (refresh?: boolean): Promise<IntelligenceReport> => {
     const headers = await getAuthHeaders();
     const query = refresh ? '?refresh=true' : '';
     const res = await apiFetch(`${BASE_URL}/intelligence${query}`, { headers });

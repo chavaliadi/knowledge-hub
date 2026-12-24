@@ -8,7 +8,7 @@ import {
 import TagBadge from './TagBadge';
 import { supabase } from '../lib/supabase';
 import { safeUrl } from '../lib/safeUrl';
-import { yamlEscape } from '../lib/yaml';
+import { formatEntryMarkdown } from '../lib/entryMarkdown';
 import { api } from '../lib/api';
 
 interface EntryDetailProps {
@@ -91,10 +91,8 @@ export default function EntryDetail({
         if (!cancelled) {
           setRelatedEntries(related);
         }
-      } catch (err) {
-        if (!cancelled) {
-          console.error('Failed to load related entries:', err);
-        }
+      } catch {
+        // Related entries are optional secondary context
       } finally {
         if (!cancelled) {
           setLoadingRelated(false);
@@ -126,10 +124,8 @@ export default function EntryDetail({
           if (data?.signedUrl) {
             urls[att.id] = data.signedUrl;
           }
-        } catch (err) {
-          if (!cancelled) {
-            console.error('Failed to create signed URL for attachment:', att.id, err);
-          }
+        } catch {
+          // Leave signed URL unset for this attachment so UI shows spinner/fallback
         }
       }
       if (cancelled) return;
@@ -184,31 +180,7 @@ export default function EntryDetail({
   };
 
   const handleExportMarkdown = () => {
-    const tagsList = entry.tags.map(t => yamlEscape(t.name)).join(', ');
-    const aiTagsList = entry.ai_tags?.map(t => yamlEscape(t)).join(', ') || '';
-    const fileAttachments = entry.attachments?.map(att => `- [${att.file_name}](path: ${att.file_path}) (${(att.file_size/1024/1024).toFixed(2)} MB)`).join('\n') || 'None';
-    
-    const markdownContent = `---
-title: ${yamlEscape(entry.title)}
-type: ${yamlEscape(entry.type)}
-collection: ${yamlEscape(entry.collection_name || 'None')}
-tags: [${tagsList}]
-ai_tags: [${aiTagsList}]
-created_at: ${yamlEscape(entry.created_at)}
-updated_at: ${yamlEscape(entry.updated_at)}
----
-
-# ${entry.title}
-
-${entry.content || ''}
-
-${entry.url ? `**URL**: [${entry.url}](${entry.url})` : ''}
-
-${entry.summary ? `## AI Summary\n*${entry.summary}*\n` : ''}
-
-## Attachments
-${fileAttachments}
-`;
+    const markdownContent = formatEntryMarkdown(entry);
 
     const blob = new Blob([markdownContent], { type: 'text/markdown;charset=utf-8;' });
     const url = URL.createObjectURL(blob);

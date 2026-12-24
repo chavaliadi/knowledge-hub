@@ -91,8 +91,8 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
       } else {
         alert('Could not open this save. It may have been deleted.');
       }
-    } catch (err) {
-      console.error('Failed to fetch cited entry:', err);
+    } catch {
+      // Citation lookup failure leaves chat open without disrupting the user
     }
   };
 
@@ -241,8 +241,8 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
           )
         );
       }
-    } catch (err: any) {
-      if (err?.name === 'AbortError' && !timedOut) {
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError' && !timedOut) {
         setMessages((prev) =>
           prev.map((msg) =>
             msg.id === assistantMsgId && msg.loading
@@ -256,7 +256,7 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
       console.error('SSE streaming error:', err);
       const errorText = timedOut
         ? 'Request timed out after 60s waiting for a response. Please try again.'
-        : `An error occurred while generating a response: ${err.message || 'Server connection issue.'}`;
+        : `An error occurred while generating a response: ${err instanceof Error && err.message ? err.message : 'Server connection issue.'}`;
 
       setMessages((prev) =>
         prev.map((msg) =>

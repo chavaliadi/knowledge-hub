@@ -43,8 +43,8 @@ export default function Auth() {
         }
         setSuccessMessage('Registration successful! Please check your email inbox if verification is enabled.');
       }
-    } catch (err: any) {
-      setError(err.message || 'Authentication failed. Please try again.');
+    } catch (err: unknown) {
+      setError(err instanceof Error && err.message ? err.message : 'Authentication failed. Please try again.');
     } finally {
       setLoading(false);
     }
