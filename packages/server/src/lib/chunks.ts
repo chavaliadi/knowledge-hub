@@ -1,6 +1,8 @@
 import { chunkText } from './chunker';
 import { getEmbedding } from './gemini';
 import { logger } from './logger';
+import { getErrorMessage } from './errors';
+import type { ChunksDbClient } from '../types/db';
 
 export interface RebuildChunksOptions {
   embedFn?: (text: string) => Promise<number[]>;
@@ -47,7 +49,7 @@ async function embedWithRetry(
  * 4. Only after all embeddings succeed, deletes pre-existing chunks and inserts new ones.
  */
 export async function rebuildEntryChunks(
-  supabaseClient: any,
+  supabaseClient: ChunksDbClient,
   entryId: string,
   userId: string,
   title: string,
@@ -81,8 +83,8 @@ export async function rebuildEntryChunks(
       if (chunks.length > 5 && i < chunks.length - 1) {
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
-    } catch (err: any) {
-      const msg = err?.message || String(err);
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err);
       throw new Error(
         `Aborted chunk rebuild for entry ${entryId} at chunk ${i + 1}/${chunks.length} (existing chunks preserved): ${msg}`
       );

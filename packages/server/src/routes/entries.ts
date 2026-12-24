@@ -7,36 +7,33 @@ import { extractTextFromAttachment } from '../lib/attachments';
 import { rebuildEntryChunks } from '../lib/chunks';
 import { rebuildEntrySemanticLinks } from '../lib/graph';
 import { STORAGE_BUCKET, validateAttachmentsForUser } from '../lib/storageSecurity';
-import { formatValidationError } from '../lib/errors';
+import { formatValidationError, getErrorMessage } from '../lib/errors';
 import { logger } from '../lib/logger';
 import { validate, type ValidatedRequest } from '../middleware/validate';
 import { idParamSchema } from '../lib/schemas/common';
 import {
+  attachmentInputSchema,
   checkDuplicateBodySchema,
   createEntryBodySchema,
   listEntriesQuerySchema,
   updateEntryBodySchema,
 } from '../lib/schemas/entries';
+import type { z } from 'zod';
+import {
+  formatEntryRecord,
+  type AttachmentRow,
+  type EntryUpdatePayload,
+  type EntryWithRelationsRow,
+  type MatchEntryRow,
+} from '../types/db';
+
+type AttachmentInput = z.infer<typeof attachmentInputSchema>;
 
 const getEntryEmbedText = (title: string, type: string, content: string | null) => {
   return `Title: ${title}\nType: ${type}\nContent: ${content || ''}`;
 };
 
 const router = Router();
-
-// Helper to format entry database response (maps entry_tags to tags array and flattens collection_name)
-const formatEntry = (entry: any) => {
-  if (!entry) return null;
-  const tags = entry.entry_tags 
-    ? entry.entry_tags.map((et: any) => et.tag).filter(Boolean)
-    : [];
-  const collection_name = entry.collections ? entry.collections.name : null;
-  const attachments = entry.attachments || [];
-  const formatted = { ...entry, tags, collection_name, attachments };
-  delete formatted.entry_tags;
-  delete formatted.collections;
-  return formatted;
-};
 
 // GET /entries - Fetch all entries for authenticated user
 router.get('/', validate({ query: listEntriesQuerySchema }), async (req: AuthenticatedRequest & ValidatedRequest, res: Response): Promise<void> => {
@@ -77,7 +74,7 @@ router.get('/', validate({ query: listEntriesQuerySchema }), async (req: Authent
         return;
       }
 
-      entryIds = etData ? etData.map((et: any) => et.entry_id) : [];
+      entryIds = etData ? (etData as { entry_id: string }[]).map((et) => et.entry_id) : [];
     }
 
     let dbQuery = supabase
@@ -107,10 +104,10 @@ router.get('/', validate({ query: listEntriesQuerySchema }), async (req: Authent
       return;
     }
 
-    const formattedEntries = (data || []).map(formatEntry);
+    const formattedEntries = ((data || []) as EntryWithRelationsRow[]).map((row) => formatEntryRecord(row));
     res.json(formattedEntries);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Internal server error' });
+  } catch (err: unknown) {
+    res.status(500).json({ error: getErrorMessage(err) });
   }
 });
 
@@ -138,9 +135,9 @@ router.get('/:id', validate({ params: idParamSchema }), async (req: Authenticate
       return;
     }
 
-    res.json(formatEntry(data));
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Internal server error' });
+    res.json(formatEntryRecord(data as EntryWithRelationsRow));
+  } catch (err: unknown) {
+    res.status(500).json({ error: getErrorMessage(err) });
   }
 });
 
@@ -157,7 +154,7 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
   }
 
   const uploadedPaths: string[] = Array.isArray(attachments)
-    ? attachments.map((att: any) => att.file_path).filter(Boolean)
+    ? (attachments as AttachmentInput[]).map((att) => att.file_path).filter(Boolean)
     : [];
 
   const cleanupUploadedFiles = async () => {
@@ -169,7 +166,7 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
       if (cleanupError) {
         logger.error('Failed to clean up uploaded storage files on rollback', { message: cleanupError.message });
       }
-    } catch (cleanupErr: any) {
+    } catch (cleanupErr: unknown) {
       logger.error('Unexpected error cleaning up uploaded storage files', { err: cleanupErr });
     }
   };
@@ -198,7 +195,7 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
         embedText += `\n\nAttachments Content:\n${attachmentsText}`;
       }
       embeddingVector = await getEmbedding(embedText);
-    } catch (embedErr: any) {
+    } catch (embedErr: unknown) {
       logger.error('Failed to generate embedding for new entry', { err: embedErr });
     }
 
@@ -212,14 +209,14 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
       const aiResult = await getAISummaryAndTags(title, type, summaryText);
       aiSummary = aiResult.summary;
       aiTags = aiResult.tags;
-    } catch (aiErr: any) {
+    } catch (aiErr: unknown) {
       logger.error('Failed to generate AI summary/tags for entry', { err: aiErr });
     }
 
     let entryDomains: string[] | null = null;
     try {
       entryDomains = await classifyEntryDomains(title, content, type);
-    } catch (classErr: any) {
+    } catch (classErr: unknown) {
       logger.error('Failed to classify entry domains', { err: classErr });
     }
 
@@ -271,7 +268,7 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
 
     // 3. Associate attachments if present
     if (attachments && Array.isArray(attachments) && attachments.length > 0) {
-      const attachmentRows = attachments.map((att: any) => ({
+      const attachmentRows = (attachments as AttachmentInput[]).map((att) => ({
         user_id: userId,
         entry_id: newEntry.id,
         file_path: att.file_path,
@@ -304,7 +301,7 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
         content || null,
         attachmentsText
       );
-    } catch (chunkErr: any) {
+    } catch (chunkErr: unknown) {
       logger.error('Failed to build chunks for entry', { entryId: newEntry.id, err: chunkErr });
     }
 
@@ -316,7 +313,7 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
         title,
         content || null
       );
-    } catch (linkErr: any) {
+    } catch (linkErr: unknown) {
       logger.error('Failed to build concept links for entry', { entryId: newEntry.id, err: linkErr });
     }
 
@@ -332,9 +329,9 @@ router.post('/', validate({ body: createEntryBodySchema }), async (req: Authenti
       return;
     }
 
-    res.status(201).json(formatEntry(fullEntry));
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Internal server error' });
+    res.status(201).json(formatEntryRecord(fullEntry as EntryWithRelationsRow));
+  } catch (err: unknown) {
+    res.status(500).json({ error: getErrorMessage(err) });
   }
 });
 
@@ -406,7 +403,7 @@ router.put('/:id', validate({ params: idParamSchema, body: updateEntryBodySchema
             embedText += `\n\nAttachments Content:\n${attachmentsText}`;
           }
           embeddingVector = await getEmbedding(embedText);
-        } catch (embedErr: any) {
+        } catch (embedErr: unknown) {
           logger.error('Failed to regenerate embedding on update', { entryId, err: embedErr });
         }
 
@@ -418,20 +415,22 @@ router.put('/:id', validate({ params: idParamSchema, body: updateEntryBodySchema
           const aiResult = await getAISummaryAndTags(computedTitle, computedType, summaryText);
           aiSummary = aiResult.summary;
           aiTags = aiResult.tags;
-        } catch (aiErr: any) {
+        } catch (aiErr: unknown) {
           logger.error('Failed to regenerate AI summary/tags on update', { entryId, err: aiErr });
         }
 
         try {
           entryDomains = await classifyEntryDomains(computedTitle, computedContent, computedType);
-        } catch (classErr: any) {
+        } catch (classErr: unknown) {
           logger.error('Failed to regenerate domains on update', { entryId, err: classErr });
         }
       }
     }
 
     // 1. Update Entry
-    const updateData: any = {};
+    const updateData: EntryUpdatePayload = {
+      updated_at: new Date().toISOString(),
+    };
     if (title !== undefined) updateData.title = title;
     if (content !== undefined) updateData.content = content || null;
     if (type !== undefined) updateData.type = type;
@@ -443,7 +442,6 @@ router.put('/:id', validate({ params: idParamSchema, body: updateEntryBodySchema
     if (aiSummary !== undefined) updateData.summary = aiSummary;
     if (aiTags !== undefined) updateData.ai_tags = aiTags;
     if (entryDomains !== undefined) updateData.domains = entryDomains;
-    updateData.updated_at = new Date().toISOString();
 
     const { data: updatedEntry, error: entryError } = await supabase
       .from('entries')
@@ -507,20 +505,21 @@ router.put('/:id', validate({ params: idParamSchema, body: updateEntryBodySchema
         return;
       }
 
-      const existingAttsList = existingAtts || [];
+      const existingAttsList = (existingAtts || []) as AttachmentRow[];
+      const incomingAttachments = attachments as AttachmentInput[];
 
       // Identify deleted attachments (present in DB, but not in update payload)
-      const newPaths = new Set(attachments.map((a: any) => a.file_path));
-      const toDelete = existingAttsList.filter((a: any) => !newPaths.has(a.file_path));
+      const newPaths = new Set(incomingAttachments.map((a) => a.file_path));
+      const toDelete = existingAttsList.filter((a) => !newPaths.has(a.file_path));
 
       // Identify newly added attachments (present in update payload, but not in DB)
-      const existingPaths = new Set(existingAttsList.map((a: any) => a.file_path));
-      const toInsert = attachments.filter((a: any) => !existingPaths.has(a.file_path));
+      const existingPaths = new Set(existingAttsList.map((a) => a.file_path));
+      const toInsert = incomingAttachments.filter((a) => !existingPaths.has(a.file_path));
 
       // Delete removed attachments from database & Supabase Storage
       if (toDelete.length > 0) {
-        const deleteIds = toDelete.map((a: any) => a.id);
-        const deletePaths = toDelete.map((a: any) => a.file_path);
+        const deleteIds = toDelete.map((a) => a.id);
+        const deletePaths = toDelete.map((a) => a.file_path);
 
         const { error: dbDeleteError } = await supabase
           .from('attachments')
@@ -544,7 +543,7 @@ router.put('/:id', validate({ params: idParamSchema, body: updateEntryBodySchema
 
       // Insert new attachments
       if (toInsert.length > 0) {
-        const insertRows = toInsert.map((att: any) => ({
+        const insertRows = toInsert.map((att) => ({
           user_id: userId,
           entry_id: entryId,
           file_path: att.file_path,
@@ -576,7 +575,7 @@ router.put('/:id', validate({ params: idParamSchema, body: updateEntryBodySchema
           finalContent,
           finalAttachmentsText
         );
-      } catch (chunkErr: any) {
+      } catch (chunkErr: unknown) {
         logger.error('Failed to rebuild chunks on update', { entryId, err: chunkErr });
       }
 
@@ -588,7 +587,7 @@ router.put('/:id', validate({ params: idParamSchema, body: updateEntryBodySchema
           finalTitle,
           finalContent
         );
-      } catch (linkErr: any) {
+      } catch (linkErr: unknown) {
         logger.error('Failed to rebuild concept links on update', { entryId, err: linkErr });
       }
     }
@@ -605,9 +604,9 @@ router.put('/:id', validate({ params: idParamSchema, body: updateEntryBodySchema
       return;
     }
 
-    res.json(formatEntry(fullEntry));
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Internal server error' });
+    res.json(formatEntryRecord(fullEntry as EntryWithRelationsRow));
+  } catch (err: unknown) {
+    res.status(500).json({ error: getErrorMessage(err) });
   }
 });
 
@@ -650,7 +649,7 @@ router.delete('/:id', validate({ params: idParamSchema }), async (req: Authentic
 
     // 3. Delete physical files from Supabase Storage
     if (attachments && attachments.length > 0) {
-      const filePaths = attachments.map((att: any) => att.file_path);
+      const filePaths = (attachments as Pick<AttachmentRow, 'file_path'>[]).map((att) => att.file_path);
       const { error: storageDeleteError } = await supabase.storage
         .from('Knowledge-Hub')
         .remove(filePaths);
@@ -661,8 +660,8 @@ router.delete('/:id', validate({ params: idParamSchema }), async (req: Authentic
     }
 
     res.json({ message: 'Entry successfully deleted' });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Internal server error' });
+  } catch (err: unknown) {
+    res.status(500).json({ error: getErrorMessage(err) });
   }
 });
 
@@ -703,11 +702,13 @@ router.get('/:id/related', validate({ params: idParamSchema }), async (req: Auth
       return;
     }
 
+    const typedMatches = (matchedRows || []) as Pick<MatchEntryRow, 'id' | 'similarity'>[];
+
     // 3. Filter out self and limit to 5
-    const relatedIds = (matchedRows || [])
-      .filter((r: any) => r.id !== id)
+    const relatedIds = typedMatches
+      .filter((r) => r.id !== id)
       .slice(0, 5)
-      .map((r: any) => r.id);
+      .map((r) => r.id);
 
     if (relatedIds.length === 0) {
       res.json([]);
@@ -727,22 +728,25 @@ router.get('/:id/related', validate({ params: idParamSchema }), async (req: Auth
 
     // Map matched score back to full entry lists
     const similarityMap = new Map<string, number>(
-      matchedRows.map((r: any) => [r.id, r.similarity] as [string, number])
+      typedMatches.map((r) => [r.id, r.similarity] as [string, number])
     );
 
-    const formattedResults = (fullEntries || [])
-      .map((item: any) => {
-        const formatted = formatEntry(item);
-        return {
-          ...formatted,
-          similarity: similarityMap.get(item.id)
-        };
+    const formattedResults = ((fullEntries || []) as EntryWithRelationsRow[])
+      .map((item) => {
+        const formatted = formatEntryRecord(item);
+        return formatted
+          ? {
+              ...formatted,
+              similarity: similarityMap.get(item.id),
+            }
+          : null;
       })
-      .sort((a: any, b: any) => (similarityMap.get(b.id) || 0) - (similarityMap.get(a.id) || 0));
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+      .sort((a, b) => (similarityMap.get(b.id) || 0) - (similarityMap.get(a.id) || 0));
 
     res.json(formattedResults);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Internal server error' });
+  } catch (err: unknown) {
+    res.status(500).json({ error: getErrorMessage(err) });
   }
 });
 
@@ -788,15 +792,17 @@ router.post('/check-duplicate', validate({ body: checkDuplicateBodySchema }), as
       return;
     }
 
-    const formatted = formatEntry(fullEntry);
+    const formatted = formatEntryRecord(fullEntry as EntryWithRelationsRow);
     res.json({
-      duplicate: {
-        ...formatted,
-        similarity: duplicateRow.similarity
-      }
+      duplicate: formatted
+        ? {
+            ...formatted,
+            similarity: duplicateRow.similarity,
+          }
+        : null,
     });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Internal server error' });
+  } catch (err: unknown) {
+    res.status(500).json({ error: getErrorMessage(err) });
   }
 });
 

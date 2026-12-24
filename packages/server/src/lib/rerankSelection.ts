@@ -1,4 +1,5 @@
 import { logger } from './logger';
+import { getErrorMessage } from './errors';
 
 export interface RerankCandidate {
   content: string;
@@ -67,8 +68,8 @@ export async function selectTopChunks<T extends RerankCandidate>(
       selected: scored.slice(0, topK).map((s) => s.chunk),
       reranked: true,
     };
-  } catch (err: any) {
-    const skipReason = err?.message || 'reranker scoring failed';
+  } catch (err: unknown) {
+    const skipReason = getErrorMessage(err, 'reranker scoring failed');
     log(`Reranking skipped (${skipReason}); using top ${topK} candidates by similarity order.`);
     return { selected: pool.slice(0, topK), reranked: false, skipReason };
   }

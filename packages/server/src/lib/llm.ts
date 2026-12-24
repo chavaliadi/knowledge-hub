@@ -1,7 +1,26 @@
 import './env';
 import { logger } from './logger';
+import { getErrorMessage } from './errors';
 
 export type SupportedGroqModel = 'openai/gpt-oss-120b' | 'llama-3.3-70b-versatile';
+
+function extractGroqContent(result: unknown): string {
+  if (!result || typeof result !== 'object') return '';
+  const choices = (result as { choices?: unknown }).choices;
+  if (!Array.isArray(choices) || choices.length === 0) return '';
+  const content = (choices[0] as { message?: { content?: unknown } } | undefined)?.message?.content;
+  return typeof content === 'string' ? content : '';
+}
+
+function extractGeminiContent(result: unknown): string {
+  if (!result || typeof result !== 'object') return '';
+  const candidates = (result as { candidates?: unknown }).candidates;
+  if (!Array.isArray(candidates) || candidates.length === 0) return '';
+  const parts = (candidates[0] as { content?: { parts?: unknown } } | undefined)?.content?.parts;
+  if (!Array.isArray(parts) || parts.length === 0) return '';
+  const text = (parts[0] as { text?: unknown } | undefined)?.text;
+  return typeof text === 'string' ? text : '';
+}
 
 /**
  * The stable primary production model ID for Groq.
@@ -62,8 +81,8 @@ export async function generateTextWithFailover(
       });
 
       if (response.ok) {
-        const result = (await response.json()) as any;
-        const content = result?.choices?.[0]?.message?.content;
+        const result: unknown = await response.json();
+        const content = extractGroqContent(result);
         if (content) {
           logger.info(`LLM answered by Groq (primary, ${GROQ_MODEL}).`);
           return content;
@@ -87,8 +106,8 @@ export async function generateTextWithFailover(
         }
         logger.warn(`Falling back to Gemini after Groq HTTP ${status}.`);
       }
-    } catch (err: any) {
-      if (err?.message?.includes('Groq client error')) {
+    } catch (err: unknown) {
+      if (getErrorMessage(err, '').includes('Groq client error')) {
         throw err;
       }
       logger.error('Groq generation error', { err });
@@ -133,8 +152,8 @@ export async function generateTextWithFailover(
       throw new Error(`Gemini API failed (HTTP ${status}): ${errorText}`);
     }
 
-    const result = (await response.json()) as any;
-    const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+    const result: unknown = await response.json();
+    const text = extractGeminiContent(result);
     if (!text) {
       throw new Error('Gemini API returned 200 OK with empty text content.');
     }

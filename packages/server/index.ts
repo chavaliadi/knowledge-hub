@@ -73,28 +73,29 @@ app.use(
   '/entries',
   (req, res, next) =>
     req.method === 'POST' || req.method === 'PUT' ? strictLimiter(req, res, next) : next(),
-  authMiddleware as any,
+  authMiddleware,
   entriesRouter
 );
-app.use('/tags', authMiddleware as any, tagsRouter);
-app.use('/search', authMiddleware as any, searchRouter);
-app.use('/collections', authMiddleware as any, collectionsRouter);
+app.use('/tags', authMiddleware, tagsRouter);
+app.use('/search', authMiddleware, searchRouter);
+app.use('/collections', authMiddleware, collectionsRouter);
 app.use(
   '/chat',
   (req, res, next) => (req.method === 'POST' ? strictLimiter(req, res, next) : next()),
-  authMiddleware as any,
+  authMiddleware,
   chatRouter
 );
-app.use('/intelligence', authMiddleware as any, intelligenceRouter);
-app.use('/graph', authMiddleware as any, graphRouter);
+app.use('/intelligence', authMiddleware, intelligenceRouter);
+app.use('/graph', authMiddleware, graphRouter);
 
 // Global Error Handler
-app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
-  if (err?.type === 'entity.too.large') {
+app.use((err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  const errObj = err && typeof err === 'object' ? (err as { type?: unknown; status?: unknown }) : null;
+  if (errObj?.type === 'entity.too.large') {
     res.status(413).json(formatApiError('Request body exceeds the 1mb limit'));
     return;
   }
-  if (err instanceof SyntaxError && 'status' in err && err.status === 400) {
+  if (err instanceof SyntaxError && errObj?.status === 400) {
     res.status(400).json(formatApiError('Invalid JSON request body'));
     return;
   }

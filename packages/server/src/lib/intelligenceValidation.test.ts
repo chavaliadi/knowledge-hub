@@ -6,6 +6,7 @@ import {
 } from './intelligenceSchema';
 import { generateInsightAndNextTopics } from './gemini';
 import { resolveIntelligenceReport } from '../routes/intelligence';
+import type { IntelligenceDbClient } from '../types/db';
 
 describe('Intelligence JSON parsing, Zod validation, and cache policy', () => {
   test('parseLlmJson strips markdown code fences and surrounding prose', () => {
@@ -55,77 +56,80 @@ describe('Intelligence JSON parsing, Zod validation, and cache policy', () => {
     let insertCalls = 0;
     const invalidCachedRow = {
       id: 'cache-1',
+      user_id: 'u1',
       generated_at: new Date().toISOString(),
       overall_score: 50,
       domain_scores: { Backend: 100 },
-      missing_topics: [{ title: 'Blank name row' }, { name: '' }],
+      missing_topics: [{ name: '', rationale: '' }],
       insights: 'Stale bad cache',
     };
 
-    const mockSupabase = {
-      from(table: string) {
-        if (table === 'knowledge_reports') {
-          return {
-            select() {
-              return {
-                eq() {
-                  return {
-                    order() {
-                      return {
-                        limit() {
-                          return {
-                            async maybeSingle() {
-                              return { data: invalidCachedRow, error: null };
-                            },
-                          };
-                        },
-                      };
-                    },
-                  };
-                },
-              };
-            },
-            insert() {
-              insertCalls++;
-              return {
-                select() {
-                  return {
-                    async single() {
-                      return { data: null, error: null };
-                    },
-                  };
-                },
-              };
-            },
-          };
-        }
-        if (table === 'entries') {
-          return {
-            select() {
-              return {
-                async eq() {
-                  return {
-                    data: [
-                      {
-                        id: 'e1',
-                        content: 'x'.repeat(500),
-                        domains: ['Backend'],
-                        created_at: new Date().toISOString(),
-                        updated_at: new Date().toISOString(),
-                        entry_tags: [],
-                        attachments: [],
+    const mockKnowledgeReports = {
+      select() {
+        return {
+          eq() {
+            return {
+              order() {
+                return {
+                  limit() {
+                    return {
+                      async maybeSingle() {
+                        return { data: invalidCachedRow, error: null };
                       },
-                    ],
-                    error: null,
-                  };
-                },
-              };
-            },
-          };
-        }
-        throw new Error(`Unexpected table ${table}`);
+                    };
+                  },
+                };
+              },
+            };
+          },
+        };
+      },
+      insert() {
+        insertCalls++;
+        return {
+          select() {
+            return {
+              async single() {
+                return { data: null, error: null };
+              },
+            };
+          },
+        };
       },
     };
+
+    const mockEntries = {
+      select() {
+        return {
+          async eq() {
+            return {
+              data: [
+                {
+                  id: 'e1',
+                  content: 'x'.repeat(500),
+                  domains: ['Backend'],
+                  created_at: new Date().toISOString(),
+                  updated_at: new Date().toISOString(),
+                  entry_tags: [],
+                  attachments: [],
+                },
+              ],
+              error: null,
+            };
+          },
+        };
+      },
+    };
+
+    function mockFrom(table: 'knowledge_reports'): typeof mockKnowledgeReports;
+    function mockFrom(table: 'entries'): typeof mockEntries;
+    function mockFrom(table: string) {
+      if (table === 'knowledge_reports') return mockKnowledgeReports;
+      if (table === 'entries') return mockEntries;
+      throw new Error(`Unexpected table ${table}`);
+    }
+
+    const mockSupabase: IntelligenceDbClient = { from: mockFrom };
 
     expect(isValidCachedIntelligenceReport(invalidCachedRow)).toBe(false);
 
@@ -141,6 +145,6 @@ describe('Intelligence JSON parsing, Zod validation, and cache policy', () => {
     expect(res.cacheHit).toBe(false);
     expect(insertCalls).toBe(0);
     expect(res.report.missing_topics.length).toBeGreaterThan(0);
-    expect(res.report.missing_topics[0].name).toBe('Frontend');
+    expect(res.report.missing_topics[0]?.name).toBe('Frontend');
   });
 });

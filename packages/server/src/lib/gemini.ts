@@ -75,10 +75,11 @@ export async function getEmbedding(text: string): Promise<number[]> {
     throw new Error(`Gemini embedding API failed with status ${response.status}: ${errorText}`);
   }
 
-  const result = (await response.json()) as any;
-  const values = result?.embedding?.values;
+  const result: unknown = await response.json();
+  const embedding = result && typeof result === 'object' ? (result as { embedding?: { values?: unknown } }).embedding : undefined;
+  const values = embedding?.values;
 
-  if (!values || !Array.isArray(values) || values.length !== 768) {
+  if (!Array.isArray(values) || values.length !== 768 || !values.every((v) => typeof v === 'number')) {
     throw new Error(`Unexpected embedding format or length received from Gemini API.`);
   }
 

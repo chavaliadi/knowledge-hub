@@ -7,8 +7,20 @@ import {
   isWithinAttachmentSizeLimit,
 } from './storageSecurity';
 import { logger } from './logger';
+import type { StorageDownloadClient } from '../types/db';
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+
+function extractGeminiCandidateText(result: unknown): string {
+  if (!result || typeof result !== 'object') return '';
+  const candidates = (result as { candidates?: unknown }).candidates;
+  if (!Array.isArray(candidates) || candidates.length === 0) return '';
+  const content = (candidates[0] as { content?: { parts?: unknown } } | undefined)?.content;
+  const parts = content?.parts;
+  if (!Array.isArray(parts) || parts.length === 0) return '';
+  const text = (parts[0] as { text?: unknown } | undefined)?.text;
+  return typeof text === 'string' ? text : '';
+}
 
 /**
  * Downloads a file from Supabase Storage and extracts text content from it.
@@ -18,7 +30,7 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
  * - Others: Returns an empty string without invoking parsers.
  */
 export async function extractTextFromAttachment(
-  supabaseClient: any,
+  supabaseClient: StorageDownloadClient,
   filePath: string,
   mimeType: string,
   fileName: string
@@ -69,7 +81,7 @@ export async function extractTextFromAttachment(
         await parser.destroy();
         logger.debug('Extracted text from PDF attachment', { chars: (parsedPdf.text || '').length });
         return parsedPdf.text || '';
-      } catch (pdfErr: any) {
+      } catch (pdfErr: unknown) {
         logger.error('Local PDF parsing failed', { err: pdfErr });
         return '';
       }
@@ -117,14 +129,14 @@ export async function extractTextFromAttachment(
         return '';
       }
 
-      const result = (await response.json()) as any;
-      const extractedText = result?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const result: unknown = await response.json();
+      const extractedText = extractGeminiCandidateText(result);
       logger.debug('Extracted text from image via Gemini OCR', { chars: extractedText.length });
       return extractedText;
     }
 
     return '';
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error('Attachment text extraction failed', { err });
     return '';
   }

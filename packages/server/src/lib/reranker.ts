@@ -6,14 +6,40 @@ import { logger } from './logger';
  * Runs CPU-bound ONNX execution in Bun/Node.
  */
 
+export interface RerankerModelOutput {
+  logits?: {
+    data?: ArrayLike<number | bigint>;
+  };
+}
+
+export type RerankerTokenizer = (
+  text: string | string[],
+  options: {
+    text_pair: string | string[];
+    padding: boolean;
+    truncation: boolean;
+    max_length: number;
+    return_tensor: boolean;
+  }
+) => Promise<unknown>;
+
+export type RerankerModel = (inputs: unknown) => Promise<RerankerModelOutput>;
+
+export interface RerankerProgressInfo {
+  status?: string;
+  file?: string;
+  progress?: number;
+  [key: string]: unknown;
+}
+
 export interface RerankerInstances {
-  tokenizer: any;
-  model: any;
+  tokenizer: RerankerTokenizer;
+  model: RerankerModel;
 }
 
 export type RerankerLoader = (
   modelId: string,
-  options?: { progress_callback?: (info: any) => void }
+  options?: { progress_callback?: (info: RerankerProgressInfo) => void }
 ) => Promise<RerankerInstances>;
 
 const MODEL_ID = 'Xenova/bge-reranker-base';
@@ -25,8 +51,8 @@ const defaultLoader: RerankerLoader = async (modelId, options) => {
   const pretrainedOpts = options?.progress_callback
     ? { progress_callback: options.progress_callback }
     : undefined;
-  const tokenizer = await AutoTokenizer.from_pretrained(modelId, pretrainedOpts);
-  const model = await AutoModelForSequenceClassification.from_pretrained(modelId, pretrainedOpts);
+  const tokenizer = (await AutoTokenizer.from_pretrained(modelId, pretrainedOpts)) as RerankerTokenizer;
+  const model = (await AutoModelForSequenceClassification.from_pretrained(modelId, pretrainedOpts)) as RerankerModel;
   return { tokenizer, model };
 };
 
@@ -41,7 +67,7 @@ export function isRerankerReady(): boolean {
 }
 
 export async function getReranker(options?: {
-  progress_callback?: (info: any) => void;
+  progress_callback?: (info: RerankerProgressInfo) => void;
 }): Promise<RerankerInstances> {
   if (!isRerankerEnabled()) {
     throw new Error('Cross-Encoder reranker is disabled via RERANKER_ENABLED=false.');
@@ -59,7 +85,7 @@ export async function getReranker(options?: {
         logger.info('Cross-Encoder model loaded successfully.');
         return instances;
       })
-      .catch((err: any) => {
+      .catch((err: unknown) => {
         loadedReranker = null;
         loadPromise = null;
         logger.error('Failed to load Cross-Encoder model', { err });
@@ -108,7 +134,7 @@ export async function warmupReranker(): Promise<void> {
   try {
     await getReranker();
     logger.info(`Reranker warmup complete (${Date.now() - t0}ms).`);
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error('Reranker background warmup failed (will retry on demand)', { err });
   }
 }
@@ -166,7 +192,7 @@ export async function computeRerankScores(
       scores.push(sigmoid(logit));
     }
     return scores;
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error('Reranking inference failed; falling back to 0 scores', { err });
     return new Array(documents.length).fill(0);
   }

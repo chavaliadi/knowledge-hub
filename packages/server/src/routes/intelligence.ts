@@ -8,11 +8,13 @@ import { isValidCachedIntelligenceReport } from '../lib/intelligenceSchema';
 import { validate, type ValidatedRequest } from '../middleware/validate';
 import { intelligenceQuerySchema } from '../lib/schemas/intelligence';
 import { logger } from '../lib/logger';
+import { getErrorMessage } from '../lib/errors';
+import type { IntelligenceDbClient } from '../types/db';
 
 const router = Router();
 
 export interface BuildIntelligenceDeps {
-  supabase: any;
+  supabase: IntelligenceDbClient;
   userId: string;
   forceRefresh: boolean;
   generateInsightFn?: (
@@ -108,7 +110,7 @@ export async function resolveIntelligenceReport({
     const aiResult = await generateInsightFn(domainCounts, totalEntries);
     aiInsight = aiResult.insight;
     suggestions = aiResult.topics;
-  } catch (aiErr: any) {
+  } catch (aiErr: unknown) {
     usedFallback = true;
     logger.error('Failed to generate intelligence dashboard analysis', { err: aiErr });
     aiInsight = 'Continue saving notes and bookmarks to generate tailored domain insights.';
@@ -161,15 +163,50 @@ router.get('/', validate({ query: intelligenceQuerySchema }), async (req: Authen
   const { refresh } = req.validated?.query || req.query;
 
   try {
+    const dbAdapter: IntelligenceDbClient = {
+      from: ((table: 'knowledge_reports' | 'entries') => {
+        if (table === 'knowledge_reports') {
+          return {
+            select: (columns: string) => ({
+              eq: (col: string, val: string) => ({
+                order: (orderCol: string, opts: { ascending: boolean }) => ({
+                  limit: (count: number) => ({
+                    maybeSingle: () =>
+                      supabase
+                        .from('knowledge_reports')
+                        .select(columns)
+                        .eq(col, val)
+                        .order(orderCol, opts)
+                        .limit(count)
+                        .maybeSingle(),
+                  }),
+                }),
+              }),
+            }),
+            insert: (row: Record<string, unknown>) => ({
+              select: () => ({
+                single: () => supabase.from('knowledge_reports').insert(row).select().single(),
+              }),
+            }),
+          };
+        }
+        return {
+          select: (columns: string) => ({
+            eq: (col: string, val: string) => supabase.from('entries').select(columns).eq(col, val),
+          }),
+        };
+      }) as IntelligenceDbClient['from'],
+    };
+
     const { report, cacheHit } = await resolveIntelligenceReport({
-      supabase,
+      supabase: dbAdapter,
       userId,
       forceRefresh: refresh === 'true',
     });
     logger.debug('Intelligence report served', { cacheHit, ms: Date.now() - t0 });
     res.json(report);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Internal server error occurred.' });
+  } catch (err: unknown) {
+    res.status(500).json({ error: getErrorMessage(err, 'Internal server error occurred.') });
   }
 });
 

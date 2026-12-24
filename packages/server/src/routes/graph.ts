@@ -3,6 +3,8 @@ import { getSupabaseClient } from '../lib/supabase';
 import type { AuthenticatedRequest } from '../middleware/auth';
 import type { Response } from 'express';
 import { validate } from '../middleware/validate';
+import { getErrorMessage } from '../lib/errors';
+import type { ConceptLinkRow } from '../types/db';
 
 const router = Router();
 
@@ -35,7 +37,7 @@ router.get('/', validate({}), async (req: AuthenticatedRequest, res: Response): 
     }
 
     // Format for client consumption
-    const formattedLinks = (links || []).map((link: any) => ({
+    const formattedLinks = ((links || []) as Pick<ConceptLinkRow, 'id' | 'source_id' | 'target_id' | 'relationship_type'>[]).map((link) => ({
       id: link.id,
       source: link.source_id,
       target: link.target_id,
@@ -46,8 +48,8 @@ router.get('/', validate({}), async (req: AuthenticatedRequest, res: Response): 
       nodes: entries || [],
       links: formattedLinks
     });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Internal server error' });
+  } catch (err: unknown) {
+    res.status(500).json({ error: getErrorMessage(err) });
   }
 });
 

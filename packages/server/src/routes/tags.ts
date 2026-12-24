@@ -5,6 +5,7 @@ import type { Response } from 'express';
 import { validate } from '../middleware/validate';
 import { idParamSchema } from '../lib/schemas/common';
 import { createTagBodySchema } from '../lib/schemas/tags';
+import { getErrorMessage } from '../lib/errors';
 
 const router = Router();
 
@@ -26,8 +27,8 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
     }
 
     res.json(data || []);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Internal server error' });
+  } catch (err: unknown) {
+    res.status(500).json({ error: getErrorMessage(err) });
   }
 });
 
@@ -73,8 +74,8 @@ router.post('/', validate({ body: createTagBodySchema }), async (req: Authentica
     }
 
     res.status(201).json(newTag);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Internal server error' });
+  } catch (err: unknown) {
+    res.status(500).json({ error: getErrorMessage(err) });
   }
 });
 
@@ -104,8 +105,8 @@ router.delete('/:id', validate({ params: idParamSchema }), async (req: Authentic
     }
 
     res.json({ message: 'Tag successfully deleted' });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Internal server error' });
+  } catch (err: unknown) {
+    res.status(500).json({ error: getErrorMessage(err) });
   }
 });
 

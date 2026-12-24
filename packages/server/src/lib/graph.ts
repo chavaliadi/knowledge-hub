@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { extractSemanticLinks } from './gemini';
 import { logger } from './logger';
 
@@ -9,7 +10,7 @@ import { logger } from './logger';
  * 4. Inserts new relationships into the database.
  */
 export async function rebuildEntrySemanticLinks(
-  supabaseClient: any,
+  supabaseClient: SupabaseClient,
   entryId: string,
   userId: string,
   title: string,
@@ -63,7 +64,7 @@ export async function rebuildEntrySemanticLinks(
         logger.debug('Indexed concept links', { entryId, count: links.length });
       }
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error('Graph builder pipeline failed', { entryId, err });
   }
 }

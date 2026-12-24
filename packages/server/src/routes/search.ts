@@ -7,22 +7,20 @@ import { validate, type ValidatedRequest } from '../middleware/validate';
 import { searchQuerySchema } from '../lib/schemas/search';
 import { buildEntriesSearchOrFilter } from '../lib/sanitize';
 import { logger } from '../lib/logger';
+import { getErrorMessage } from '../lib/errors';
+import {
+  formatEntryRecord,
+  type EntryWithRelationsRow,
+  type MatchChunkRow,
+} from '../types/db';
 
 const router = Router();
 
-// Helper to format entry response (maps entry_tags to tags array and flattens collection_name)
-const formatEntry = (entry: any) => {
-  if (!entry) return null;
-  const tags = entry.entry_tags 
-    ? entry.entry_tags.map((et: any) => et.tag).filter(Boolean)
-    : [];
-  const collection_name = entry.collections ? entry.collections.name : null;
-  const attachments = entry.attachments || [];
-  const formatted = { ...entry, tags, collection_name, attachments };
-  delete formatted.entry_tags;
-  delete formatted.collections;
-  return formatted;
-};
+interface KeywordEntryRow {
+  id: string;
+  title: string | null;
+  content: string | null;
+}
 
 // GET /search - Query entries matching query text, filter type, tag ID, and collection ID
 router.get('/', validate({ query: searchQuerySchema }), async (req: AuthenticatedRequest & ValidatedRequest, res: Response): Promise<void> => {
@@ -37,8 +35,8 @@ router.get('/', validate({ query: searchQuerySchema }), async (req: Authenticate
       let queryEmbedding: number[];
       try {
         queryEmbedding = await getEmbedding(q);
-      } catch (embedErr: any) {
-        res.status(500).json({ error: `Failed to compute query embedding: ${embedErr.message}` });
+      } catch (embedErr: unknown) {
+        res.status(500).json({ error: `Failed to compute query embedding: ${getErrorMessage(embedErr)}` });
         return;
       }
 
@@ -60,7 +58,7 @@ router.get('/', validate({ query: searchQuerySchema }), async (req: Authenticate
         res.status(500).json({ error: `Filter search failed: ${filterErr.message}` });
         return;
       }
-      const allowedEntryIds = new Set((filteredRows || []).map((r: any) => r.id));
+      const allowedEntryIds = new Set(((filteredRows || []) as { id: string }[]).map((r) => r.id));
 
       if (allowedEntryIds.size === 0) {
         res.json([]);
@@ -80,7 +78,7 @@ router.get('/', validate({ query: searchQuerySchema }), async (req: Authenticate
       }
 
       const vectorEntriesMap = new Map<string, number>();
-      (matchedChunks || []).forEach((chunk: any) => {
+      ((matchedChunks || []) as MatchChunkRow[]).forEach((chunk) => {
         if (allowedEntryIds.has(chunk.entry_id)) {
           const score = chunk.similarity || 0;
           const existing = vectorEntriesMap.get(chunk.entry_id);
@@ -96,7 +94,7 @@ router.get('/', validate({ query: searchQuerySchema }), async (req: Authenticate
 
       // Step B: Keyword search (sanitized ILIKE pattern matching)
       const orFilter = buildEntriesSearchOrFilter(q);
-      let keywordRows: any[] = [];
+      let keywordRows: KeywordEntryRow[] = [];
       if (orFilter) {
         const { data: kwData, error: keywordErr } = await supabase
           .from('entries')
@@ -108,12 +106,12 @@ router.get('/', validate({ query: searchQuerySchema }), async (req: Authenticate
           res.status(500).json({ error: `Keyword search failed: ${keywordErr.message}` });
           return;
         }
-        keywordRows = kwData || [];
+        keywordRows = (kwData || []) as KeywordEntryRow[];
       }
 
-      const keywordRankedList = (keywordRows || [])
-        .filter((entry: any) => allowedEntryIds.has(entry.id))
-        .map((entry: any) => {
+      const keywordRankedList = keywordRows
+        .filter((entry) => allowedEntryIds.has(entry.id))
+        .map((entry) => {
           let score = 0;
           const titleLower = (entry.title || '').toLowerCase();
           const contentLower = (entry.content || '').toLowerCase();
@@ -156,7 +154,7 @@ router.get('/', validate({ query: searchQuerySchema }), async (req: Authenticate
           return;
         }
 
-        const taggedIds = new Set(etData ? etData.map((et: any) => et.entry_id) : []);
+        const taggedIds = new Set(etData ? (etData as { entry_id: string }[]).map((et) => et.entry_id) : []);
         finalEntryIds = finalEntryIds.filter((id: string) => taggedIds.has(id));
       }
 
@@ -180,15 +178,18 @@ router.get('/', validate({ query: searchQuerySchema }), async (req: Authenticate
         return;
       }
 
-      const formattedResults = (fullEntries || [])
-        .map((entry: any) => {
-          const formatted = formatEntry(entry);
-          return {
-            ...formatted,
-            similarity: vectorEntriesMap.get(entry.id) || 0 // pass maximum chunk vector similarity back
-          };
+      const formattedResults = ((fullEntries || []) as EntryWithRelationsRow[])
+        .map((entry) => {
+          const formatted = formatEntryRecord(entry);
+          return formatted
+            ? {
+                ...formatted,
+                similarity: vectorEntriesMap.get(entry.id) || 0,
+              }
+            : null;
         })
-        .sort((a: any, b: any) => {
+        .filter((item): item is NonNullable<typeof item> => item !== null)
+        .sort((a, b) => {
           // Pinned entries take priority, then ordered by RRF sorting
           if (a.is_pinned && !b.is_pinned) return -1;
           if (!a.is_pinned && b.is_pinned) return 1;
@@ -215,7 +216,7 @@ router.get('/', validate({ query: searchQuerySchema }), async (req: Authenticate
         return;
       }
 
-      entryIds = etData ? etData.map((et: any) => et.entry_id) : [];
+      entryIds = etData ? (etData as { entry_id: string }[]).map((et) => et.entry_id) : [];
     }
 
     let dbQuery = supabase
@@ -231,7 +232,6 @@ router.get('/', validate({ query: searchQuerySchema }), async (req: Authenticate
       dbQuery = dbQuery.eq('collection_id', collectionId.trim());
     }
 
-    // Apply tag filters if applicable
     if (entryIds !== null) {
       dbQuery = dbQuery.in('id', entryIds);
     }
@@ -246,7 +246,6 @@ router.get('/', validate({ query: searchQuerySchema }), async (req: Authenticate
       dbQuery = dbQuery.or(orFilter);
     }
 
-    // Prioritize pinned entries first, then order chronologically
     let finalQuery = dbQuery
       .order('is_pinned', { ascending: false })
       .order('created_at', { ascending: false });
@@ -262,10 +261,10 @@ router.get('/', validate({ query: searchQuerySchema }), async (req: Authenticate
       return;
     }
 
-    const formattedResults = (data || []).map(formatEntry);
+    const formattedResults = ((data || []) as EntryWithRelationsRow[]).map((row) => formatEntryRecord(row));
     res.json(formattedResults);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Internal server error' });
+  } catch (err: unknown) {
+    res.status(500).json({ error: getErrorMessage(err) });
   }
 });
 

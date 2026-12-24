@@ -16,6 +16,32 @@ import { validate } from '../middleware/validate';
 import { chatBodySchema } from '../lib/schemas/chat';
 import { escapeLikeWildcards } from '../lib/sanitize';
 import { logger } from '../lib/logger';
+import { getErrorMessage } from '../lib/errors';
+import type { EntryRow, MatchChunkRow } from '../types/db';
+
+interface KeywordChunkRow {
+  id: string;
+  entry_id: string;
+  user_id: string;
+  chunk_index: number;
+  content: string;
+}
+
+interface ChatCandidate {
+  chunk_id: string;
+  entry_id: string;
+  content: string;
+  title: string;
+  type: string;
+  url: string | null;
+}
+
+interface ChatParentEntry {
+  id: string;
+  title: string;
+  type: string;
+  url: string | null;
+}
 
 const router = Router();
 
@@ -59,7 +85,7 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
     let queryEmbedding: number[];
     try {
       queryEmbedding = await getEmbedding(message);
-    } catch (embedErr: any) {
+    } catch (embedErr: unknown) {
       logger.error('Failed to compute chat query embedding', { err: embedErr });
       sendSseError(res, 'Failed to compute query embedding.');
       return;
@@ -77,7 +103,7 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
       return;
     }
 
-    let keywordChunks: any[] = [];
+    let keywordChunks: KeywordChunkRow[] = [];
     try {
       const searchStr = `%${escapeLikeWildcards(message)}%`;
       const { data: kwData, error: keywordErr } = await supabase
@@ -88,16 +114,16 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
         .limit(15);
       
       if (!keywordErr && kwData) {
-        keywordChunks = kwData;
+        keywordChunks = kwData as KeywordChunkRow[];
       }
-    } catch (kwErr) {
+    } catch (kwErr: unknown) {
       logger.error('Keyword pool retrieval failed for chat', { err: kwErr });
     }
 
     // Deduplicate pool
-    const uniqueChunksMap = new Map<string, any>();
-    (matchedChunks || []).forEach((c: any) => uniqueChunksMap.set(c.id, c));
-    keywordChunks.forEach((c: any) => {
+    const uniqueChunksMap = new Map<string, MatchChunkRow>();
+    ((matchedChunks || []) as MatchChunkRow[]).forEach((c) => uniqueChunksMap.set(c.id, c));
+    keywordChunks.forEach((c) => {
       if (!uniqueChunksMap.has(c.id)) {
         uniqueChunksMap.set(c.id, {
           id: c.id,
@@ -112,8 +138,8 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
 
     const pool = Array.from(uniqueChunksMap.values());
 
-    let topCandidates: any[] = [];
-    const uniqueParentEntries: any[] = [];
+    let topCandidates: ChatCandidate[] = [];
+    const uniqueParentEntries: ChatParentEntry[] = [];
 
     if (pool.length > 0) {
       // 3. Rerank the pool using Cross-Encoder when enabled and ready (never block on download)
@@ -140,9 +166,11 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
         return;
       }
 
+      const typedParents = (parentEntries || []) as Pick<EntryRow, 'id' | 'title' | 'type' | 'url'>[];
+
       // Format candidates
-      const mappedCandidates = selectedChunks.map((chunk) => {
-        const parent = (parentEntries || []).find((p: any) => p.id === chunk.entry_id);
+      const mappedCandidates: ChatCandidate[] = selectedChunks.map((chunk) => {
+        const parent = typedParents.find((p) => p.id === chunk.entry_id);
         return {
           chunk_id: chunk.id,
           entry_id: chunk.entry_id,
@@ -154,7 +182,7 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
       });
 
       // Deduplicate parent entries for UI citations list
-      const uniqueEntriesMap = new Map<string, any>();
+      const uniqueEntriesMap = new Map<string, ChatParentEntry>();
       mappedCandidates.forEach((c) => {
         if (!uniqueEntriesMap.has(c.entry_id)) {
           uniqueEntriesMap.set(c.entry_id, {
@@ -235,7 +263,7 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
           logger.warn(`Groq stream returned HTTP ${status}; falling back to Gemini pre-stream.`);
           useGemini = true;
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         logger.error('Groq stream request failed; falling back to Gemini', { err });
         useGemini = true;
       }
@@ -385,7 +413,7 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
       res.write(formatSseData({ done: true }));
       res.end();
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error('Chat endpoint crashed', { err });
     try {
       sendSseError(res, 'Internal server error occurred.');
