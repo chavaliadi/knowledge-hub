@@ -8,6 +8,7 @@ import { searchQuerySchema } from '../lib/schemas/search';
 import { buildEntriesSearchOrFilter } from '../lib/sanitize';
 import { logger } from '../lib/logger';
 import { getErrorMessage } from '../lib/errors';
+import { ENTRY_LIST_SELECT } from '../lib/entries/entryQueries';
 import {
   formatEntryRecord,
   type EntryWithRelationsRow,
@@ -170,7 +171,7 @@ router.get('/', validate({ query: searchQuerySchema }), async (req: Authenticate
       // Fetch complete entry structures for all matched IDs
       const { data: fullEntries, error: fetchError } = await supabase
         .from('entries')
-        .select('*, entry_tags(tag:tags(id, name)), collections(name), attachments(*)')
+        .select(ENTRY_LIST_SELECT)
         .in('id', limitIds);
 
       if (fetchError) {
@@ -178,7 +179,7 @@ router.get('/', validate({ query: searchQuerySchema }), async (req: Authenticate
         return;
       }
 
-      const formattedResults = ((fullEntries || []) as EntryWithRelationsRow[])
+      const formattedResults = ((fullEntries || []) as unknown as EntryWithRelationsRow[])
         .map((entry) => {
           const formatted = formatEntryRecord(entry);
           return formatted
@@ -221,7 +222,7 @@ router.get('/', validate({ query: searchQuerySchema }), async (req: Authenticate
 
     let dbQuery = supabase
       .from('entries')
-      .select('*, entry_tags(tag:tags(id, name)), collections(name), attachments(*)')
+      .select(ENTRY_LIST_SELECT)
       .eq('user_id', userId);
 
     if (type && typeof type === 'string' && type.trim()) {
@@ -261,7 +262,7 @@ router.get('/', validate({ query: searchQuerySchema }), async (req: Authenticate
       return;
     }
 
-    const formattedResults = ((data || []) as EntryWithRelationsRow[]).map((row) => formatEntryRecord(row));
+    const formattedResults = ((data || []) as unknown as EntryWithRelationsRow[]).map((row) => formatEntryRecord(row));
     res.json(formattedResults);
   } catch (err: unknown) {
     res.status(500).json({ error: getErrorMessage(err) });

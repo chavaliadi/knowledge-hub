@@ -56,7 +56,8 @@ export async function rebuildEntryChunks(
   type: string,
   content: string | null,
   attachmentsText: string,
-  options: RebuildChunksOptions = {}
+  options: RebuildChunksOptions = {},
+  sourceContent?: string | null
 ): Promise<void> {
   const embedFn = options.embedFn ?? getEmbedding;
   const maxRetries = options.maxRetries ?? 3;
@@ -68,7 +69,13 @@ export async function rebuildEntryChunks(
     textToChunk += `\n\nAttachments Content:\n${attachmentsText}`;
   }
 
-  const chunks = chunkText(textToChunk, { chunkSize: 1000, chunkOverlap: 200 });
+  const baseChunks = chunkText(textToChunk, { chunkSize: 1000, chunkOverlap: 200 });
+  const sourceChunks = sourceContent && sourceContent.trim()
+    ? chunkText(sourceContent.trim(), { chunkSize: 1000, chunkOverlap: 200 }).map(
+        (chunk) => `Title: ${title}\n\n${chunk}`
+      )
+    : [];
+  const chunks = [...baseChunks, ...sourceChunks].filter(Boolean);
   logger.debug('Rebuilding entry chunks', { entryId, count: chunks.length });
 
   // 3. Generate embeddings for each chunk (abort before deleting existing chunks on failure)

@@ -146,6 +146,14 @@ async function verify() {
   // schema_v8.sql
   check('concept_links', 'schema_v8.sql', await checkTable('concept_links'));
 
+  // schema_v10_url_ingestion.sql
+  check('entries.source_content', 'schema_v10_url_ingestion.sql', await checkColumn('entries', 'source_content'));
+  check('entries.source_hash', 'schema_v10_url_ingestion.sql', await checkColumn('entries', 'source_hash'));
+  check('entries.source_fetched_at', 'schema_v10_url_ingestion.sql', await checkColumn('entries', 'source_fetched_at'));
+  check('entries.source_status', 'schema_v10_url_ingestion.sql', await checkColumn('entries', 'source_status'));
+  check('entries.source_error', 'schema_v10_url_ingestion.sql', await checkColumn('entries', 'source_error'));
+  check('entries.source_truncated', 'schema_v10_url_ingestion.sql', await checkColumn('entries', 'source_truncated'));
+
   // Print results
   console.log('╔══════════════════════════════════════════════════════╗');
   console.log('║      KnowledgeHub Database Migration Status         ║');

@@ -79,10 +79,21 @@ export async function rebuildEntryDerivedData(
   type: string,
   content: string | null,
   attachmentsText: string,
-  phase: 'create' | 'update'
+  phase: 'create' | 'update',
+  sourceContent?: string | null
 ): Promise<void> {
   try {
-    await rebuildEntryChunks(supabase, entryId, userId, title, type, content, attachmentsText);
+    await rebuildEntryChunks(
+      supabase,
+      entryId,
+      userId,
+      title,
+      type,
+      content,
+      attachmentsText,
+      {},
+      sourceContent
+    );
   } catch (chunkErr: unknown) {
     logger.error(
       phase === 'create' ? 'Failed to build chunks for entry' : 'Failed to rebuild chunks on update',

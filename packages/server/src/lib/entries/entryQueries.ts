@@ -9,6 +9,9 @@ import {
 export const ENTRY_RELATIONS_SELECT =
   '*, entry_tags(tag:tags(id, name)), collections(name), attachments(*)';
 
+export const ENTRY_LIST_SELECT =
+  'id, user_id, title, content, type, url, is_favorite, collection_id, is_pinned, embedding, summary, ai_tags, domains, source_hash, source_fetched_at, source_status, source_error, source_truncated, created_at, updated_at, entry_tags(tag:tags(id, name)), collections(name), attachments(*)';
+
 export function selectRelatedIds(
   matches: Pick<MatchEntryRow, 'id' | 'similarity'>[],
   currentEntryId: string,
@@ -60,7 +63,7 @@ export async function listFormattedEntries(
 ): Promise<{ entries: FormattedEntry[]; error: string | null }> {
   let dbQuery = supabase
     .from('entries')
-    .select(ENTRY_RELATIONS_SELECT)
+    .select(ENTRY_LIST_SELECT)
     .eq('user_id', userId);
 
   if (filters.type) {
@@ -81,7 +84,7 @@ export async function listFormattedEntries(
     return { entries: [], error: error.message };
   }
 
-  const entries = ((data || []) as EntryWithRelationsRow[])
+  const entries = ((data || []) as unknown as EntryWithRelationsRow[])
     .map((row) => formatEntryRecord(row))
     .filter((row): row is FormattedEntry => row !== null);
 
@@ -126,7 +129,7 @@ export async function fetchRelatedEntries(
 
   const { data: fullEntries, error: getFullError } = await supabase
     .from('entries')
-    .select(ENTRY_RELATIONS_SELECT)
+    .select(ENTRY_LIST_SELECT)
     .in('id', relatedIds);
 
   if (getFullError) {
@@ -137,7 +140,7 @@ export async function fetchRelatedEntries(
     typedMatches.map((r) => [r.id, r.similarity] as [string, number])
   );
 
-  const formatted = ((fullEntries || []) as EntryWithRelationsRow[])
+  const formatted = ((fullEntries || []) as unknown as EntryWithRelationsRow[])
     .map((row) => formatEntryRecord(row))
     .filter((item): item is FormattedEntry => item !== null);
 
