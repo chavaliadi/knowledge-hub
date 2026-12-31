@@ -1,5 +1,7 @@
+import { useState, useEffect } from 'react';
 import { X, ExternalLink, Calendar, Clock, Tag, Sparkles } from 'lucide-react';
 import { Entry } from '../lib/types';
+import { api } from '../lib/api';
 import TagBadge from './TagBadge';
 import { safeUrl } from '../lib/safeUrl';
 import { formatEntryMarkdown } from '../lib/entryMarkdown';
@@ -8,6 +10,7 @@ import { useEntryDetailData } from './entry-detail/useEntryDetailData';
 import EntryDetailHeader from './entry-detail/EntryDetailHeader';
 import EntryAttachmentsSection from './entry-detail/EntryAttachmentsSection';
 import RelatedEntriesSection from './entry-detail/RelatedEntriesSection';
+import SourceStatusSection from './entry-detail/SourceStatusSection';
 
 interface EntryDetailProps {
   entry: Entry;
@@ -28,7 +31,58 @@ export default function EntryDetail({
   onTagClick,
   onViewRelated,
 }: EntryDetailProps) {
-  const cfg = entryTypeConfig[entry.type];
+  const [detailEntry, setDetailEntry] = useState<Entry>(entry);
+  const [refetching, setRefetching] = useState(false);
+  const [refetchFeedback, setRefetchFeedback] = useState<string | null>(null);
+  const [refetchError, setRefetchError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDetailEntry((prev) =>
+      prev.id === entry.id && entry.source_content === undefined
+        ? { ...entry, source_content: prev.source_content, source_hash: prev.source_hash }
+        : entry
+    );
+    setRefetchFeedback(null);
+    setRefetchError(null);
+    let cancelled = false;
+    api
+      .getEntryById(entry.id)
+      .then((full) => {
+        if (!cancelled && full) {
+          setDetailEntry(full);
+        }
+      })
+      .catch(() => {
+        // Keep the list entry data if the detail fetch fails transiently
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [entry]);
+
+  const handleRefetch = async () => {
+    setRefetching(true);
+    setRefetchFeedback(null);
+    setRefetchError(null);
+    try {
+      const result = await api.refetchEntry(detailEntry.id);
+      const updated = await api.getEntryById(detailEntry.id);
+      if (updated) {
+        setDetailEntry(updated);
+      }
+      if (result.status === 'failed') {
+        setRefetchFeedback(null);
+      } else {
+        setRefetchFeedback(result.changed ? 'Updated' : 'No changes');
+      }
+    } catch (err: unknown) {
+      setRefetchError(err instanceof Error ? err.message : 'Could not re-fetch this page.');
+    } finally {
+      setRefetching(false);
+    }
+  };
+
+  const cfg = entryTypeConfig[detailEntry.type];
   const {
     signedUrls,
     lightboxImage,
@@ -37,7 +91,7 @@ export default function EntryDetail({
     setActivePdfUrl,
     relatedEntries,
     loadingRelated,
-  } = useEntryDetailData(entry);
+  } = useEntryDetailData(detailEntry);
 
   const formatDate = (iso: string) =>
     new Date(iso).toLocaleDateString(undefined, {
@@ -134,6 +188,14 @@ export default function EntryDetail({
                 <span className="truncate">{entry.url}</span>
               </div>
             ))}
+
+          <SourceStatusSection
+            entry={detailEntry}
+            refetching={refetching}
+            refetchFeedback={refetchFeedback}
+            refetchError={refetchError}
+            onRefetch={handleRefetch}
+          />
 
           {entry.summary && (
             <div className="flex max-w-[68ch] items-start gap-2.5 rounded-lg border border-line bg-code p-4 text-sm leading-relaxed text-ink-secondary">

@@ -687,6 +687,19 @@ Automated verification runs on every push and pull request via a single GitHub A
 
 ---
 
+## URL ingestion
+
+When saving a `bookmark` or `resource` with a URL, the server fetches the page, extracts readable Markdown text (`linkedom` + `@mozilla/readability` + `turndown`), stores it on the entry, and indexes it in `entry_chunks` for semantic search and RAG chat. Fetch failures never block saving the entry.
+
+- **Migration**: Apply [schema_v10_url_ingestion.sql](packages/server/schema_v10_url_ingestion.sql) in the Supabase SQL editor before enabling live ingestion.
+- **Env flags**: `URL_INGEST_ENABLED=true` (set `false` to disable fetching on save) and `RATE_LIMIT_REFETCH_MAX=10` (requests per `RATE_LIMIT_WINDOW_MS` for `POST /entries/:id/refetch`).
+- **Re-fetch**: `POST /entries/:id/refetch` compares the SHA-256 `source_hash` of normalized page text and skips re-embedding when unchanged. Failed re-fetches keep the previously stored page text.
+- **Payload size**: List and search endpoints exclude `source_content` (returning only status metadata); only `GET /entries/:id` returns the full text.
+- **Limits**: 10 s fetch timeout, 2 MB raw response limit, 4 redirects max, 3 concurrent fetches, `80,000`-character stored text cap (`source_truncated = true` when truncated). JS-only sites, login-walled pages, PDFs, and YouTube transcripts are not fetched. Keyword search (`ILIKE`) does not search `source_content`; semantic search covers it via chunks.
+- **Security**: Blocks non-`http(s)` schemes, credentials, non-default ports, local/internal hostnames, and private/loopback/link-local/metadata IP ranges (v4, v6, and IPv4-mapped) with DNS pinning per hop. Fetched text is wrapped as untrusted reference data in RAG prompts (reduces, does not eliminate, prompt injection) and rendered strictly as plain text in the client. See [ADR 005](docs/adr/005-url-ingestion.md).
+
+---
+
 ## Project Blueprint Archive
 
 Selected pages from the initial project blueprint document:

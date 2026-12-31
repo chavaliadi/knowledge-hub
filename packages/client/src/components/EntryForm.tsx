@@ -225,7 +225,17 @@ export default function EntryForm({
               className="btn-primary min-h-[40px]"
             >
               {(checkingDuplicate || isSaving) && <Loader2 size={14} strokeWidth={1.5} className="animate-spin" />}
-              <span>{isSaving ? 'Saving...' : entry ? 'Save changes' : checkingDuplicate ? 'Checking duplicates...' : 'Save entry'}</span>
+              <span>
+                {isSaving
+                  ? (type === 'bookmark' || type === 'resource') && url.trim()
+                    ? 'Saving and reading the page...'
+                    : 'Saving...'
+                  : entry
+                    ? 'Save changes'
+                    : checkingDuplicate
+                      ? 'Checking duplicates...'
+                      : 'Save entry'}
+              </span>
             </button>
           </div>
         </div>

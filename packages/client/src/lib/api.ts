@@ -207,6 +207,15 @@ export const api = {
     return res.json();
   },
 
+  refetchEntry: async (id: string): Promise<{ changed: boolean; status: 'ok' | 'partial' | 'failed'; reason?: string }> => {
+    const headers = await getAuthHeaders();
+    const res = await apiFetch(`${BASE_URL}/entries/${id}/refetch`, {
+      method: 'POST',
+      headers,
+    });
+    return res.json();
+  },
+
   // Duplicate Check API
   checkDuplicate: async (title: string, content: string, type: string): Promise<Entry | null> => {
     const headers = await getAuthHeaders();

@@ -24,6 +24,7 @@ import {
   deleteEntry,
   updateEntry,
 } from '../lib/entries/entryWrite';
+import { refetchEntrySource } from '../lib/ingest/refetchEntry';
 
 const router = Router();
 
@@ -150,6 +151,20 @@ router.get('/:id/related', validate({ params: idParamSchema }), async (req: Auth
       return;
     }
     res.json(entries);
+  } catch (err: unknown) {
+    res.status(500).json({ error: getErrorMessage(err) });
+  }
+});
+
+router.post('/:id/refetch', validate({ params: idParamSchema }), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const supabase = getSupabaseClient(req.headers.authorization);
+  try {
+    const result = await refetchEntrySource(supabase, req.user!.id, String(req.params.id));
+    if (result.error) {
+      res.status(result.httpStatus).json(formatValidationError([{ path: 'id', message: result.error }]));
+      return;
+    }
+    res.status(result.httpStatus).json(result.data);
   } catch (err: unknown) {
     res.status(500).json({ error: getErrorMessage(err) });
   }
