@@ -27,38 +27,38 @@ export default function EntryAttachmentsSection({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <Paperclip size={11} className="text-brand-textMuted" />
-        <span className="text-[10px] font-bold uppercase tracking-wider text-brand-textMuted">
-          Attachments
-        </span>
-        <div className="h-px flex-1 bg-brand-border/30" />
+        <Paperclip size={14} strokeWidth={1.5} className="text-ink-muted" />
+        <span className="text-xs font-medium text-ink-muted">Attachments</span>
+        <div className="h-px flex-1 bg-line" />
       </div>
 
       {imageAttachments.length > 0 && (
         <div className="space-y-2">
-          <span className="text-[10px] font-bold text-brand-textMuted/75 uppercase tracking-wider">Images</span>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <span className="text-xs font-medium text-ink-muted">Images</span>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {imageAttachments.map((att) => (
-              <div
+              <button
                 key={att.id}
+                type="button"
                 onClick={() => signedUrls[att.id] && onOpenLightbox(signedUrls[att.id])}
-                className="relative aspect-video rounded-xl border border-brand-border/40 overflow-hidden cursor-zoom-in bg-brand-card/45 hover:border-brand-accent/50 group transition-all"
+                aria-label={`View ${att.file_name}`}
+                className="group relative aspect-video overflow-hidden rounded-lg border border-line bg-code transition-colors duration-150 ease-ui hover:border-line-strong"
               >
                 {signedUrls[att.id] ? (
                   <img
                     src={signedUrls[att.id]}
                     alt={att.file_name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    className="h-full w-full object-cover"
                   />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center">
-                    <Loader2 size={16} className="animate-spin text-brand-textMuted" />
+                  <div className="flex h-full w-full items-center justify-center">
+                    <Loader2 size={16} strokeWidth={1.5} className="animate-spin text-ink-muted" />
                   </div>
                 )}
-                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                  <Eye size={18} className="text-white" />
+                <div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity duration-150 ease-ui group-hover:opacity-100">
+                  <Eye size={16} strokeWidth={1.5} className="text-ink" />
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </div>
@@ -66,56 +66,57 @@ export default function EntryAttachmentsSection({
 
       {hasAnyPdf && (
         <div className="space-y-2">
-          <span className="text-[10px] font-bold text-brand-textMuted/75 uppercase tracking-wider">Document Preview</span>
+          <span className="text-xs font-medium text-ink-muted">Document preview</span>
           {activePdfUrl ? (
-            <div className="relative rounded-xl border border-brand-border/40 overflow-hidden bg-brand-card/25 shadow-inner">
+            <div className="overflow-hidden rounded-lg border border-line bg-code">
               <iframe
                 src={`${activePdfUrl}#toolbar=0`}
-                className="w-full h-[400px] border-none bg-brand-dark/50"
+                className="h-[400px] w-full border-none bg-code"
                 title="PDF document preview"
               />
             </div>
           ) : (
-            <div className="flex h-40 items-center justify-center rounded-xl border border-brand-border/40 bg-brand-dark/20 text-brand-textMuted">
-              <Loader2 size={24} className="animate-spin" />
+            <div className="flex h-40 items-center justify-center rounded-lg border border-line bg-code text-ink-muted">
+              <Loader2 size={20} strokeWidth={1.5} className="animate-spin" />
             </div>
           )}
         </div>
       )}
 
       <div className="space-y-2">
-        <span className="text-[10px] font-bold text-brand-textMuted/75 uppercase tracking-wider">Files List</span>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <span className="text-xs font-medium text-ink-muted">Files</span>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {attachments.map((att) => {
             const isPdf = att.mime_type === 'application/pdf' || att.file_name.endsWith('.pdf');
             const validHref = signedUrls[att.id] ? safeUrl(signedUrls[att.id]) : null;
             return (
               <div
                 key={att.id}
-                className="flex items-center justify-between p-2.5 rounded-xl bg-brand-dark/40 border border-brand-border/40 text-xs font-semibold hover:border-brand-accent/40 hover:bg-brand-dark/60 transition-all select-none group"
+                className="flex items-center justify-between gap-2 rounded-lg border border-line bg-code px-3 py-2 text-xs transition-colors duration-150 ease-ui hover:border-line-strong"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <FileText size={14} className="text-brand-textMuted" />
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <FileText size={14} strokeWidth={1.5} className="shrink-0 text-ink-muted" />
                   <div className="min-w-0">
-                    <span className="text-brand-textMain block truncate">{att.file_name}</span>
-                    <span className="text-[9px] text-brand-textMuted/65 block font-medium">
+                    <span className="block truncate font-medium text-ink">{att.file_name}</span>
+                    <span className="block font-mono text-xs tabular-nums text-ink-muted">
                       {(att.file_size / 1024 / 1024).toFixed(2)} MB
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1">
                   {isPdf && signedUrls[att.id] && (
                     <button
                       type="button"
                       onClick={() => onSelectPdf(signedUrls[att.id])}
-                      className={`p-1.5 rounded-lg border text-brand-textMuted transition-colors ${
-                        activePdfUrl === signedUrls[att.id]
-                          ? 'bg-brand-accent/15 border-brand-accent/40 text-brand-accentLight'
-                          : 'border-transparent hover:bg-brand-border/40 hover:text-brand-textMain'
-                      }`}
+                      aria-label={`Preview ${att.file_name}`}
                       title="Preview PDF"
+                      className={`flex h-8 w-8 items-center justify-center rounded-md border transition-colors duration-150 ease-ui ${
+                        activePdfUrl === signedUrls[att.id]
+                          ? 'border-accent/40 bg-accent-soft text-accent-text'
+                          : 'border-transparent text-ink-muted hover:bg-raised hover:text-ink'
+                      }`}
                     >
-                      <Eye size={12} />
+                      <Eye size={14} strokeWidth={1.5} />
                     </button>
                   )}
                   {signedUrls[att.id] ? (
@@ -124,22 +125,23 @@ export default function EntryAttachmentsSection({
                         href={validHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="p-1.5 rounded-lg hover:bg-brand-border/40 text-brand-textMuted hover:text-brand-accentLight transition-colors"
+                        aria-label={`Download ${att.file_name}`}
                         title="Download file"
+                        className="flex h-8 w-8 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 ease-ui hover:bg-raised hover:text-accent-text"
                       >
-                        <Download size={12} />
+                        <Download size={14} strokeWidth={1.5} />
                       </a>
                     ) : (
                       <span
-                        className="p-1.5 rounded-lg text-brand-textMuted/40"
+                        className="flex h-8 w-8 items-center justify-center rounded-md text-ink-muted/50"
                         title="Unsafe download link blocked"
                       >
-                        <Download size={12} />
+                        <Download size={14} strokeWidth={1.5} />
                       </span>
                     )
                   ) : (
-                    <div className="p-1.5 text-brand-textMuted/30">
-                      <Loader2 size={12} className="animate-spin" />
+                    <div className="flex h-8 w-8 items-center justify-center text-ink-muted">
+                      <Loader2 size={14} strokeWidth={1.5} className="animate-spin" />
                     </div>
                   )}
                 </div>

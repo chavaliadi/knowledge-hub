@@ -43,16 +43,6 @@ export default {
           idea: 'var(--color-entry-idea)',
           resource: 'var(--color-entry-resource)',
         },
-        // Temporary aliases so screens migrating in the next commit inherit the palette.
-        brand: {
-          dark: '#161614',
-          card: '#1d1d1b',
-          accent: '#d4a359',
-          accentLight: '#e0b36c',
-          border: '#34332f',
-          textMain: '#edece6',
-          textMuted: '#918e85',
-        },
       },
       fontFamily: {
         sans: [

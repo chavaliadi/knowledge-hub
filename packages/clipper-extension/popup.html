@@ -1,150 +1,259 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
+  <title>KnowledgeHub Clipper</title>
   <style>
+    :root {
+      color-scheme: dark;
+      --color-canvas: #161614;
+      --color-surface: #1d1d1b;
+      --color-raised: #262623;
+      --color-code: #10100e;
+      --color-line: rgba(237, 236, 230, 0.10);
+      --color-line-strong: rgba(237, 236, 230, 0.18);
+      --color-ink: #edece6;
+      --color-ink-secondary: #b2afa6;
+      --color-ink-muted: #918e85;
+      --color-accent: #d4a359;
+      --color-accent-hover: #e0b36c;
+      --color-accent-text: #e0b36c;
+      --color-accent-ink: #141412;
+      --color-danger: #e56b6f;
+      --color-danger-soft: rgba(229, 107, 111, 0.12);
+      --color-success: #5ec28f;
+      --color-success-soft: rgba(94, 194, 143, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       width: 320px;
       margin: 0;
       padding: 16px;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background-color: #0f172a;
-      color: #f8fafc;
-      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--color-canvas);
+      color: var(--color-ink);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--color-line);
+    }
+
+    .brand-mark {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-line);
+      color: var(--color-accent-text);
+      flex-shrink: 0;
     }
 
     h2 {
-      margin: 0 0 12px 0;
-      font-size: 16px;
-      font-weight: 700;
-      color: #f8fafc;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .brand-glow {
-      color: #6366f1;
-      text-shadow: 0 0 10px rgba(99, 102, 241, 0.4);
+      margin: 0;
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.2;
+      color: var(--color-ink);
     }
 
     .subtitle {
-      font-size: 10px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #94a3b8;
-      font-weight: 600;
-      margin-bottom: 16px;
-      margin-top: -8px;
+      font-size: 12px;
+      color: var(--color-ink-muted);
+      margin-top: 2px;
     }
 
     .form-group {
       margin-bottom: 12px;
     }
 
-    label {
+    label,
+    .field-label {
       display: block;
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #94a3b8;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--color-ink-secondary);
       margin-bottom: 6px;
     }
 
     input, select, textarea {
       width: 100%;
-      background-color: #1e293b;
-      border: 1px solid #334155;
+      background-color: var(--color-code);
+      border: 1px solid var(--color-line);
       border-radius: 8px;
       padding: 8px 10px;
-      font-size: 12px;
-      color: #f8fafc;
-      box-sizing: border-box;
-      outline: none;
-      transition: border-color 0.15s ease;
+      font-size: 13px;
+      color: var(--color-ink);
+      transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    input:hover, select:hover, textarea:hover {
+      border-color: var(--color-line-strong);
     }
 
     input:focus, select:focus, textarea:focus {
-      border-color: #4f46e5;
+      border-color: var(--color-accent-text);
+      outline: none;
+    }
+
+    input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible {
+      outline: 2px solid var(--color-accent-text);
+      outline-offset: 2px;
     }
 
     textarea {
       resize: vertical;
-      min-height: 60px;
+      min-height: 68px;
       font-family: inherit;
+      line-height: 1.45;
     }
 
-    button {
+    .tags-box {
+      max-height: 88px;
+      overflow-y: auto;
+      border: 1px solid var(--color-line);
+      padding: 8px;
+      border-radius: 8px;
+      font-size: 12px;
+      background-color: var(--color-code);
+    }
+
+    .tags-empty {
+      color: var(--color-ink-muted);
+      text-align: center;
+      padding: 4px;
+      font-size: 12px;
+    }
+
+    .tags-error {
+      color: var(--color-danger);
+      text-align: center;
+      padding: 4px;
+      font-size: 12px;
+    }
+
+    .tag-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--color-ink);
+      margin-bottom: 4px;
+      cursor: pointer;
+    }
+
+    .tag-option:last-child {
+      margin-bottom: 0;
+    }
+
+    .tag-option input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+      accent-color: var(--color-accent);
+      cursor: pointer;
+    }
+
+    .submit-btn {
       width: 100%;
-      background-color: #4f46e5;
-      color: #ffffff;
+      background-color: var(--color-accent);
+      color: var(--color-accent-ink);
       border: none;
       border-radius: 8px;
-      padding: 10px;
-      font-size: 12px;
-      font-weight: 600;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 500;
       cursor: pointer;
-      transition: background-color 0.15s ease;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 6px;
+      transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    button:hover {
-      background-color: #6366f1;
+    .submit-btn:hover {
+      background-color: var(--color-accent-hover);
     }
 
-    button:disabled {
-      background-color: #334155;
-      color: #94a3b8;
+    .submit-btn:disabled {
+      opacity: 0.5;
       cursor: not-allowed;
     }
 
+    .auth-toggle {
+      display: block;
+      width: auto;
+      margin: 0 0 8px auto;
+      padding: 2px 0;
+      background: transparent;
+      border: none;
+      font-size: 12px;
+      color: var(--color-accent-text);
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .auth-toggle:hover {
+      text-decoration: underline;
+    }
+
+    #auth-section {
+      display: none;
+      border-top: 1px solid var(--color-line);
+      padding-top: 12px;
+      margin-top: 4px;
+    }
+
     #status {
-      margin-top: 10px;
-      padding: 8px;
-      border-radius: 6px;
-      font-size: 11px;
+      margin-top: 12px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.4;
       text-align: center;
       display: none;
     }
 
     .status-success {
-      background-color: rgba(16, 185, 129, 0.1);
-      border: 1px solid rgba(16, 185, 129, 0.2);
-      color: #34d399;
+      background-color: var(--color-success-soft);
+      border: 1px solid rgba(94, 194, 143, 0.3);
+      color: var(--color-success);
     }
 
     .status-error {
-      background-color: rgba(239, 68, 68, 0.1);
-      border: 1px solid rgba(239, 68, 68, 0.2);
-      color: #f87171;
+      background-color: var(--color-danger-soft);
+      border: 1px solid rgba(229, 107, 111, 0.3);
+      color: var(--color-danger);
     }
 
-    .auth-toggle {
-      font-size: 10px;
-      color: #6366f1;
-      text-decoration: underline;
-      cursor: pointer;
-      text-align: right;
-      margin-bottom: 8px;
-    }
-
-    #auth-section {
-      display: none;
-      border-top: 1px solid #334155;
-      padding-top: 8px;
-      margin-top: 8px;
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition-duration: 0.01ms !important;
+      }
     }
   </style>
 </head>
 <body>
-  <h2>
-    <span class="brand-glow">⚡</span> KnowledgeHub Clipper
-  </h2>
-  <div class="subtitle">Quick Save Workstation</div>
+  <div class="header">
+    <div class="brand-mark" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"></path>
+        <path d="M6 6h10"></path>
+        <path d="M6 10h10"></path>
+      </svg>
+    </div>
+    <div>
+      <h2>KnowledgeHub</h2>
+      <div class="subtitle">Quick clipper</div>
+    </div>
+  </div>
 
   <form id="clip-form">
     <div class="form-group">
@@ -158,47 +267,47 @@
     </div>
 
     <div class="form-group">
-      <label for="type">Category Type</label>
+      <label for="type">Type</label>
       <select id="type">
         <option value="bookmark">Bookmark</option>
         <option value="note">Note</option>
         <option value="snippet">Snippet</option>
-        <option value="idea">Project Idea</option>
+        <option value="idea">Idea</option>
         <option value="resource" selected>Resource</option>
       </select>
     </div>
 
     <div class="form-group">
-      <label for="content">Extracted Content / Notes</label>
-      <textarea id="content" placeholder="Paste snippet or text description here..."></textarea>
+      <label for="content">Notes</label>
+      <textarea id="content" placeholder="Selected text or notes"></textarea>
     </div>
 
     <div class="form-group">
-      <label for="collection">Collection / Folder</label>
+      <label for="collection">Collection</label>
       <select id="collection">
-        <option value="">(None - Inbox)</option>
+        <option value="">No collection</option>
       </select>
     </div>
 
     <div class="form-group">
-      <label>Associated Tags</label>
-      <div id="tags-container" style="max-height: 80px; overflow-y: auto; border: 1px solid #334155; padding: 6px; border-radius: 8px; font-size: 11px; background-color: #1e293b;">
-        <div style="color: #94a3b8; font-style: italic; text-align: center; padding: 4px;">Loading tags...</div>
+      <span class="field-label">Tags</span>
+      <div id="tags-container" class="tags-box">
+        <div class="tags-empty">Loading tags...</div>
       </div>
     </div>
 
-    <div class="auth-toggle" id="auth-toggle">Configure Auth Token</div>
+    <button type="button" class="auth-toggle" id="auth-toggle" aria-expanded="false">Configure auth token</button>
     <div id="auth-section">
       <div class="form-group">
-        <label for="token">Supabase JWT Auth Token</label>
-        <input type="password" id="token" placeholder="Bearer jwt token...">
+        <label for="token">Supabase auth token</label>
+        <input type="password" id="token" placeholder="Paste JWT token">
       </div>
     </div>
 
-    <button type="submit" id="save-btn">Save to KnowledgeHub</button>
+    <button type="submit" id="save-btn" class="submit-btn">Save entry</button>
   </form>
 
-  <div id="status"></div>
+  <div id="status" role="status"></div>
 
   <script src="popup.js"></script>
 </body>

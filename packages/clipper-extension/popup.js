@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (discoveredToken) {
     activeToken = discoveredToken;
     tokenInput.value = discoveredToken;
-    showStatus('Connected & authenticated via active tab session!', 'success');
+    showStatus('Connected to active tab session.', 'success');
     loadCollectionsAndTags(activeToken);
   } else {
     // Check extension local storage fallback
@@ -91,6 +91,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   authToggle.addEventListener('click', () => {
     const isVisible = authSection.style.display === 'block';
     authSection.style.display = isVisible ? 'none' : 'block';
+    authToggle.setAttribute('aria-expanded', String(!isVisible));
   });
 
   // 3. Form Submit save logic
@@ -143,7 +144,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         throw new Error(errorText || `HTTP error ${response.status}`);
       }
 
-      showStatus('Saved successfully to KnowledgeHub!', 'success');
+      showStatus('Saved to KnowledgeHub.', 'success');
       setTimeout(() => {
         window.close(); // Close extension popup automatically
       }, 1500);
@@ -152,7 +153,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       showStatus(`Save failed: ${err.message || 'Server connection refused'}`, 'error');
     } finally {
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Save to KnowledgeHub';
+      saveBtn.textContent = 'Save entry';
     }
   });
 
@@ -173,7 +174,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (colResponse.ok) {
         const collections = await colResponse.json();
         // Clear previous except first placeholder option
-        collectionSelect.innerHTML = '<option value="">(None - Inbox)</option>';
+        collectionSelect.innerHTML = '<option value="">No collection</option>';
         collections.forEach(col => {
           const opt = document.createElement('option');
           opt.value = col.id;
@@ -194,25 +195,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         const tags = await tagsResponse.json();
         tagsContainer.innerHTML = '';
         if (tags.length === 0) {
-          tagsContainer.innerHTML = '<div style="color: #94a3b8; font-style: italic; text-align: center; padding: 4px;">No tags created yet</div>';
+          tagsContainer.innerHTML = '<div class="tags-empty">No tags yet</div>';
         } else {
           tags.forEach(tag => {
             const label = document.createElement('label');
-            label.style.display = 'flex';
-            label.style.alignItems = 'center';
-            label.style.gap = '6px';
-            label.style.fontSize = '11px';
-            label.style.fontWeight = '500';
-            label.style.textTransform = 'none';
-            label.style.color = '#f8fafc';
-            label.style.marginBottom = '4px';
-            label.style.cursor = 'pointer';
+            label.className = 'tag-option';
 
             const checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
             checkbox.value = tag.id;
-            checkbox.style.width = 'auto';
-            checkbox.style.cursor = 'pointer';
             checkbox.name = 'clipper-tags';
 
             label.appendChild(checkbox);
@@ -223,7 +214,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     } catch (err) {
       console.error('Failed to load tags in clipper:', err);
-      tagsContainer.innerHTML = '<div style="color: #f87171; text-align: center; padding: 4px;">Error loading tags</div>';
+      tagsContainer.innerHTML = '<div class="tags-error">Could not load tags</div>';
     }
   }
 

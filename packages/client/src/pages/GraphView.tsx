@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { api } from '../lib/api';
-import { Network, ZoomIn, ZoomOut, RotateCcw, Info, Link2 } from 'lucide-react';
+import { Network, ZoomIn, ZoomOut, RotateCcw, Info, Link2, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
 
 interface Node {
   id: string;
@@ -277,23 +277,23 @@ export default function GraphView({ onViewEntry }: GraphViewProps) {
   // Node coloring helpers
   const getNodeColor = (type: string) => {
     switch (type) {
-      case 'note': return 'text-indigo-500 bg-indigo-500/10 border-indigo-500/30';
-      case 'snippet': return 'text-amber-500 bg-amber-500/10 border-amber-500/30';
-      case 'bookmark': return 'text-emerald-500 bg-emerald-500/10 border-emerald-500/30';
-      case 'idea': return 'text-purple-500 bg-purple-500/10 border-purple-500/30';
-      case 'resource': return 'text-rose-500 bg-rose-500/10 border-rose-500/30';
-      default: return 'text-gray-400 bg-gray-400/10 border-gray-400/30';
+      case 'note': return 'text-entry-note border-entry-note/30 bg-code';
+      case 'snippet': return 'text-entry-snippet border-entry-snippet/30 bg-code';
+      case 'bookmark': return 'text-entry-bookmark border-entry-bookmark/30 bg-code';
+      case 'idea': return 'text-entry-idea border-entry-idea/30 bg-code';
+      case 'resource': return 'text-entry-resource border-entry-resource/30 bg-code';
+      default: return 'text-ink-muted border-line bg-code';
     }
   };
 
   const getNodeHex = (type: string) => {
     switch (type) {
-      case 'note': return '#6366f1';
-      case 'snippet': return '#f59e0b';
-      case 'bookmark': return '#10b981';
-      case 'idea': return '#a855f7';
-      case 'resource': return '#f43f5e';
-      default: return '#9ca3af';
+      case 'note': return '#7ba4e0';
+      case 'snippet': return '#e0b36c';
+      case 'bookmark': return '#5ec28f';
+      case 'idea': return '#b79ce6';
+      case 'resource': return '#e08fa4';
+      default: return '#918e85';
     }
   };
 
@@ -324,80 +324,82 @@ export default function GraphView({ onViewEntry }: GraphViewProps) {
   const activeLinks = links.filter(l => l.source === selectedNode || l.target === selectedNode);
 
   return (
-    <div className="flex-1 flex flex-col md:flex-row h-full min-h-0 overflow-hidden bg-brand-dark p-4 md:p-6 gap-6">
-      
-      {/* ── Graph Canvas Pane ── */}
-      <div className="flex-1 flex flex-col panel border border-line rounded-xl overflow-hidden relative">
-        {/* Canvas Toolbar controls */}
-        <div className="absolute top-4 left-4 z-10 flex items-center gap-1.5 bg-brand-card/80 border border-brand-border/40 p-1.5 rounded-xl backdrop-blur-md">
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-6 overflow-hidden bg-canvas p-4 md:flex-row md:p-6">
+      <div className="panel relative flex flex-1 flex-col overflow-hidden bg-code">
+        <div className="absolute left-4 top-4 z-10 flex items-center gap-1 rounded-lg border border-line bg-surface p-1">
           <button
+            type="button"
             onClick={() => setZoom(z => Math.min(2.5, z + 0.15))}
-            className="p-2 hover:bg-brand-border/40 text-brand-textMuted hover:text-brand-textMain rounded-lg transition-all"
-            title="Zoom In"
+            aria-label="Zoom in"
+            title="Zoom in"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-secondary transition-colors duration-150 ease-ui hover:bg-raised hover:text-ink"
           >
-            <ZoomIn size={15} />
+            <ZoomIn size={16} strokeWidth={1.5} />
           </button>
           <button
+            type="button"
             onClick={() => setZoom(z => Math.max(0.4, z - 0.15))}
-            className="p-2 hover:bg-brand-border/40 text-brand-textMuted hover:text-brand-textMain rounded-lg transition-all"
-            title="Zoom Out"
+            aria-label="Zoom out"
+            title="Zoom out"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-secondary transition-colors duration-150 ease-ui hover:bg-raised hover:text-ink"
           >
-            <ZoomOut size={15} />
+            <ZoomOut size={16} strokeWidth={1.5} />
           </button>
           <button
+            type="button"
             onClick={resetView}
-            className="p-2 hover:bg-brand-border/40 text-brand-textMuted hover:text-brand-textMain rounded-lg transition-all"
-            title="Reset Layout View"
+            aria-label="Reset graph view"
+            title="Reset view"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-secondary transition-colors duration-150 ease-ui hover:bg-raised hover:text-ink"
           >
-            <RotateCcw size={15} />
+            <RotateCcw size={16} strokeWidth={1.5} />
           </button>
         </div>
 
-        {/* Legend */}
-        <div className="absolute bottom-4 left-4 z-10 hidden sm:flex flex-wrap gap-3 bg-brand-card/85 border border-brand-border/30 px-3.5 py-2.5 rounded-xl backdrop-blur-md text-[10px] font-bold">
-          <div className="flex items-center gap-1.5 text-indigo-400">
-            <span className="h-2 w-2 rounded-full bg-indigo-500" />
+        <div className="absolute bottom-4 left-4 z-10 hidden flex-wrap gap-3 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink-secondary sm:flex">
+          <div className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-entry-note" />
             <span>Notes</span>
           </div>
-          <div className="flex items-center gap-1.5 text-amber-400">
-            <span className="h-2 w-2 rounded-full bg-amber-500" />
+          <div className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-entry-snippet" />
             <span>Snippets</span>
           </div>
-          <div className="flex items-center gap-1.5 text-emerald-400">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          <div className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-entry-bookmark" />
             <span>Bookmarks</span>
           </div>
-          <div className="flex items-center gap-1.5 text-purple-400">
-            <span className="h-2 w-2 rounded-full bg-purple-500" />
+          <div className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-entry-idea" />
             <span>Ideas</span>
           </div>
-          <div className="flex items-center gap-1.5 text-rose-400">
-            <span className="h-2 w-2 rounded-full bg-rose-500" />
+          <div className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-entry-resource" />
             <span>Resources</span>
           </div>
         </div>
 
         {loading ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-brand-textMuted">
-            <div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent mb-3" />
-            <p className="text-xs font-semibold">Generating concept graph relations...</p>
+          <div className="flex flex-1 flex-col items-center justify-center text-ink-muted">
+            <div className="mb-3 h-6 w-6 animate-spin rounded-full border-2 border-line-strong border-t-accent-text" />
+            <p className="text-sm">Loading concept graph...</p>
           </div>
         ) : error ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-brand-textMuted p-6 text-center">
-            <Network size={36} className="text-red-500/80 mb-3" />
-            <p className="text-sm font-semibold mb-1 text-brand-textMain">{error}</p>
-            <p className="text-xs max-w-sm">Ensure your database has the migrations run correctly.</p>
+          <div className="flex flex-1 flex-col items-center justify-center p-6 text-center text-ink-secondary">
+            <Network size={24} strokeWidth={1.5} className="mb-3 text-danger" />
+            <p className="mb-1 text-sm font-medium text-ink">{error}</p>
+            <p className="max-w-sm text-xs text-ink-muted">Check that database migrations have been applied.</p>
           </div>
         ) : nodes.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-brand-textMuted p-6 text-center">
-            <Network size={36} className="text-brand-accentLight mb-3" />
-            <p className="text-sm font-bold mb-1 text-brand-textMain">No concepts to display</p>
-            <p className="text-xs max-w-xs">Create multiple developer notes or bookmarks to automatically build your secondary brain's concept graph connections.</p>
+          <div className="flex flex-1 flex-col items-center justify-center p-6 text-center text-ink-secondary">
+            <Network size={24} strokeWidth={1.5} className="mb-3 text-ink-muted" />
+            <p className="mb-1 text-sm font-medium text-ink">No concepts to display</p>
+            <p className="max-w-xs text-xs leading-relaxed text-ink-muted">Add a few notes or bookmarks to start mapping connections between entries.</p>
           </div>
         ) : (
           <svg
             ref={svgRef}
-            className="flex-1 w-full h-full cursor-grab active:cursor-grabbing bg-brand-card/5 select-none"
+            className="h-full w-full flex-1 cursor-grab select-none active:cursor-grabbing"
             viewBox={`0 0 ${width} ${height}`}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
@@ -460,7 +462,7 @@ export default function GraphView({ onViewEntry }: GraphViewProps) {
                         strokeWidth={highlighted ? 2.5 : 1}
                         strokeDasharray={link.type === 'alternative_to' ? '4,4' : undefined}
                         markerEnd={`url(#arrow-${targetNode.type})`}
-                        className="transition-all duration-200"
+                        className="transition-opacity duration-200"
                         opacity={highlighted ? 0.75 : 0.15}
                       />
                     </g>
@@ -484,48 +486,41 @@ export default function GraphView({ onViewEntry }: GraphViewProps) {
                       onMouseLeave={() => setHoveredNode(null)}
                       opacity={highlighted ? 1 : 0.25}
                     >
-                      {/* Glow backing shadow for hovered/selected nodes */}
                       {(selected || hoveredNode === node.id) && (
                         <circle
-                          r={node.radius + 8}
+                          r={node.radius + 6}
                           fill="none"
-                          stroke={getNodeHex(node.type)}
-                          strokeWidth={1.5}
-                          strokeDasharray="3,3"
-                          className="animate-spin"
-                          style={{ transformOrigin: 'center', animationDuration: '8s' }}
+                          stroke={selected ? '#edece6' : getNodeHex(node.type)}
+                          strokeWidth={1}
+                          opacity={selected ? 0.65 : 0.45}
                         />
                       )}
-                      
-                      {/* Outer boundary circle */}
+
                       <circle
                         r={node.radius}
-                        fill="#0b0f19"
-                        stroke={selected ? '#ffffff' : getNodeHex(node.type)}
-                        strokeWidth={selected ? 3 : 2}
-                        className="transition-all duration-150 shadow-md"
-                        style={{
-                          filter: selected ? `drop-shadow(0 0 8px ${getNodeHex(node.type)})` : undefined
-                        }}
+                        fill="#1d1d1b"
+                        stroke={selected ? '#edece6' : getNodeHex(node.type)}
+                        strokeWidth={selected ? 2.5 : 1.75}
                       />
 
-                      {/* Title Text Badge */}
                       <text
                         textAnchor="middle"
-                        y={node.radius + 15}
-                        fill={selected ? '#ffffff' : '#9ca3af'}
-                        className={`text-[9px] font-bold tracking-tight transition-colors pointer-events-none select-none`}
-                        style={{ maxWidth: 80 }}
+                        y={node.radius + 16}
+                        fill={selected ? '#edece6' : '#b2afa6'}
+                        fontSize={11}
+                        fontWeight={selected ? 500 : 400}
+                        className="pointer-events-none select-none"
                       >
-                        {node.title.length > 14 ? `${node.title.slice(0, 12)}...` : node.title}
+                        {node.title.length > 16 ? `${node.title.slice(0, 14)}...` : node.title}
                       </text>
 
-                      {/* Small Type abbreviation letter in circle center */}
                       <text
                         textAnchor="middle"
-                        y={4}
+                        y={3.5}
                         fill={getNodeHex(node.type)}
-                        className="text-[9px] font-black uppercase pointer-events-none select-none"
+                        fontSize={10}
+                        fontWeight={500}
+                        className="pointer-events-none select-none font-mono"
                       >
                         {node.type.slice(0, 3)}
                       </text>
@@ -538,35 +533,33 @@ export default function GraphView({ onViewEntry }: GraphViewProps) {
         )}
       </div>
 
-      {/* ── Relationship Detail Pane ── */}
-      <div className="w-full md:w-80 shrink-0 flex flex-col gap-5 panel border border-line p-5 rounded-xl bg-surface">
-        <div className="flex items-center gap-2 border-b border-brand-border/40 pb-3">
-          <Network size={18} className="text-brand-accentLight" />
-          <h3 className="font-bold text-sm text-brand-textMain">Graph Inspector</h3>
+      <div className="panel flex w-full shrink-0 flex-col gap-5 p-5 md:w-80">
+        <div className="flex items-center gap-2 border-b border-line pb-3">
+          <Network size={16} strokeWidth={1.5} className="text-accent-text" />
+          <h3 className="text-sm font-medium text-ink">Inspector</h3>
         </div>
 
         {selectedNodeDetails ? (
-          <div className="flex-1 flex flex-col gap-4 animate-in fade-in duration-300 min-h-0 overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
             <div>
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border ${getNodeColor(selectedNodeDetails.type)}`}>
+              <div className="mb-2 flex items-center gap-2">
+                <span className={`rounded border px-2 py-0.5 font-mono text-xs capitalize ${getNodeColor(selectedNodeDetails.type)}`}>
                   {selectedNodeDetails.type}
                 </span>
               </div>
-              <h4 className="font-extrabold text-base text-brand-textMain leading-snug">
+              <h4 className="text-base font-medium leading-snug text-ink">
                 {selectedNodeDetails.title}
               </h4>
             </div>
 
-            {/* Links / Connections list */}
-            <div className="flex-1 flex flex-col gap-3 min-h-0 overflow-y-auto pr-1">
-              <span className="text-[10px] uppercase tracking-wider text-brand-textMuted font-bold">
-                Semantic Relations ({activeLinks.length})
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
+              <span className="font-mono text-xs tabular-nums text-ink-muted">
+                Relations ({activeLinks.length})
               </span>
               {activeLinks.length === 0 ? (
-                <div className="flex items-center gap-1.5 p-3 rounded-xl border border-brand-border/20 bg-brand-card/5 text-xs text-brand-textMuted font-medium">
-                  <Info size={13} />
-                  <span>No relationships computed for this save.</span>
+                <div className="flex items-center gap-2 rounded-lg border border-line bg-code p-3 text-xs text-ink-muted">
+                  <Info size={14} strokeWidth={1.5} className="shrink-0" />
+                  <span>No relationships recorded for this entry.</span>
                 </div>
               ) : (
                 <div className="flex flex-col gap-2">
@@ -576,43 +569,56 @@ export default function GraphView({ onViewEntry }: GraphViewProps) {
                     const otherNode = nodes.find(n => n.id === otherId);
 
                     return (
-                      <div
+                      <button
                         key={link.id}
+                        type="button"
                         onClick={() => setSelectedNode(otherId)}
-                        className="p-3 bg-brand-card/50 hover:bg-brand-card border border-brand-border/40 hover:border-brand-border rounded-xl cursor-pointer transition-all flex flex-col gap-1 text-left"
+                        className="flex flex-col gap-1 rounded-lg border border-line bg-code p-3 text-left transition-colors duration-150 ease-ui hover:border-line-strong hover:bg-raised"
                       >
-                        <div className="flex items-center justify-between text-[9px] font-bold text-brand-textMuted">
+                        <div className="flex w-full items-center justify-between text-xs text-ink-muted">
                           <span className="flex items-center gap-1">
-                            <Link2 size={10} />
+                            <Link2 size={12} strokeWidth={1.5} />
                             <span className="capitalize">{link.type.replace('_', ' ')}</span>
                           </span>
-                          <span>{isSource ? 'Outgoing ➔' : 'Incoming ↵'}</span>
+                          <span className="inline-flex items-center gap-1">
+                            {isSource ? (
+                              <>
+                                <span>Outgoing</span>
+                                <ArrowUpRight size={12} strokeWidth={1.5} />
+                              </>
+                            ) : (
+                              <>
+                                <span>Incoming</span>
+                                <ArrowDownLeft size={12} strokeWidth={1.5} />
+                              </>
+                            )}
+                          </span>
                         </div>
-                        <span className="text-xs font-semibold text-brand-textMain truncate">
-                          {otherNode?.title || 'Unknown Note'}
+                        <span className="w-full truncate text-sm font-medium text-ink">
+                          {otherNode?.title || 'Unknown entry'}
                         </span>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
               )}
             </div>
 
-            {/* Action buttons */}
             {onViewEntry && (
               <button
+                type="button"
                 onClick={() => onViewEntry(selectedNodeDetails.id)}
-                className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl transition-all shadow-md mt-auto shrink-0 select-none"
+                className="btn-primary mt-auto min-h-[40px] w-full shrink-0"
               >
-                Inspect Entry Details
+                Open entry
               </button>
             )}
           </div>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-brand-textMuted my-auto">
-            <Info size={24} className="mb-2 text-brand-textMuted/60" />
-            <p className="text-xs leading-relaxed font-semibold">
-              Click on a concept node in the network to inspect its connections and details.
+          <div className="my-auto flex flex-1 flex-col items-center justify-center p-4 text-center text-ink-muted">
+            <Info size={20} strokeWidth={1.5} className="mb-2" />
+            <p className="text-xs leading-relaxed">
+              Select a node in the graph to inspect its connections.
             </p>
           </div>
         )}

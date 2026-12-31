@@ -24,81 +24,93 @@ export default function EntryDetailHeader({
   const cfg = entryTypeConfig[entry.type];
 
   return (
-    <div className="flex items-start justify-between px-6 py-5 border-b border-brand-border/40">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4">
       <div className="flex items-center gap-3">
-        <div className={`p-2.5 rounded-xl ${cfg.bg} border ${cfg.border}`}>
-          {cfg.icon(18)}
+        <div className={`flex h-9 w-9 items-center justify-center rounded-lg border ${cfg.border} ${cfg.bg}`}>
+          {cfg.icon(16)}
         </div>
         <div>
-          <div className="flex items-center gap-2">
-            <span className={`text-xs font-bold uppercase tracking-wider ${cfg.color}`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`font-mono text-xs font-medium ${cfg.color}`}>
               {cfg.label}
             </span>
             {entry.collection_name && (
-              <div className="flex items-center gap-1 bg-brand-border/30 px-1.5 py-0.5 rounded-md text-[9px] font-bold text-brand-textMuted uppercase tracking-wider">
-                <Folder size={10} className="text-brand-textMuted/80" />
+              <div className="inline-flex items-center gap-1 rounded border border-line bg-raised px-1.5 py-0.5 text-xs text-ink-muted">
+                <Folder size={12} strokeWidth={1.5} />
                 <span>{entry.collection_name}</span>
               </div>
             )}
           </div>
           {entry.is_favorite && (
-            <div className="flex items-center gap-1 mt-0.5">
-              <Star size={10} className="text-amber-400 fill-amber-400" />
-              <span className="text-[10px] text-amber-400 font-semibold">Favorited</span>
+            <div className="mt-0.5 flex items-center gap-1 text-xs text-accent-text">
+              <Star size={12} strokeWidth={1.5} className="fill-accent-text/20" />
+              <span>Favorited</span>
             </div>
           )}
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1">
         <button
+          type="button"
           onClick={onExplainWithAI}
-          className="p-2 rounded-xl border border-brand-border/40 text-brand-textMuted hover:text-purple-400 hover:bg-purple-500/10 hover:border-purple-500/20 transition-all flex items-center gap-1.5 shadow-sm"
+          aria-label="Explain with AI"
           title="Explain with AI"
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-ink-secondary transition-colors duration-150 ease-ui hover:border-line-strong hover:bg-raised hover:text-ink"
         >
-          <Sparkles size={14} className="text-purple-400" />
-          <span className="text-xs font-semibold hidden sm:inline">Explain</span>
+          <Sparkles size={14} strokeWidth={1.5} className="text-accent-text" />
+          <span className="hidden sm:inline">Explain</span>
         </button>
         <button
+          type="button"
           onClick={onExportMarkdown}
-          className="p-2 rounded-xl border border-brand-border/40 text-brand-textMuted hover:text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-500/20 transition-all flex items-center gap-1.5 shadow-sm"
+          aria-label="Export as Markdown"
           title="Export as Markdown"
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-ink-secondary transition-colors duration-150 ease-ui hover:border-line-strong hover:bg-raised hover:text-ink"
         >
-          <Download size={14} className="text-emerald-400" />
-          <span className="text-xs font-semibold hidden sm:inline">Export</span>
+          <Download size={14} strokeWidth={1.5} />
+          <span className="hidden sm:inline">Export</span>
         </button>
-        <div className="w-px h-5 bg-brand-border/40 mx-0.5" />
+        <div className="mx-1 h-5 w-px bg-line" />
         <button
+          type="button"
           onClick={onToggleFavorite}
-          className={`p-2 rounded-xl border transition-all ${
-            entry.is_favorite
-              ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-              : 'border-brand-border/40 text-brand-textMuted hover:text-amber-400 hover:bg-amber-500/10 hover:border-amber-500/20'
-          }`}
+          aria-label={entry.is_favorite ? 'Remove from favorites' : 'Add to favorites'}
           title={entry.is_favorite ? 'Remove from favorites' : 'Add to favorites'}
+          className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors duration-150 ease-ui ${
+            entry.is_favorite
+              ? 'border-accent/40 bg-accent-soft text-accent-text'
+              : 'border-line text-ink-muted hover:border-line-strong hover:bg-raised hover:text-ink'
+          }`}
         >
-          <Star size={14} className={entry.is_favorite ? 'fill-amber-400/40' : ''} />
+          <Star size={14} strokeWidth={1.5} className={entry.is_favorite ? 'fill-accent-text/20' : ''} />
         </button>
         <button
+          type="button"
           onClick={onEdit}
-          className="p-2 rounded-xl border border-brand-border/40 text-brand-textMuted hover:text-brand-textMain hover:bg-brand-card transition-all"
+          aria-label="Edit entry"
           title="Edit entry"
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink-muted transition-colors duration-150 ease-ui hover:border-line-strong hover:bg-raised hover:text-ink"
         >
-          <Edit size={14} />
+          <Edit size={14} strokeWidth={1.5} />
         </button>
         <button
+          type="button"
           onClick={onDelete}
-          className="p-2 rounded-xl border border-brand-border/40 text-brand-textMuted hover:text-red-400 hover:bg-red-500/10 hover:border-red-500/20 transition-all"
+          aria-label="Delete entry"
           title="Delete entry"
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink-muted transition-colors duration-150 ease-ui hover:border-danger/40 hover:bg-danger-soft hover:text-danger"
         >
-          <Trash2 size={14} />
+          <Trash2 size={14} strokeWidth={1.5} />
         </button>
-        <div className="w-px h-5 bg-brand-border/40 mx-0.5" />
+        <div className="mx-1 h-5 w-px bg-line" />
         <button
+          type="button"
           onClick={onClose}
-          className="p-2 rounded-xl border border-brand-border/40 text-brand-textMuted hover:text-brand-textMain hover:bg-brand-card transition-all"
+          aria-label="Close detail view"
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink-muted transition-colors duration-150 ease-ui hover:border-line-strong hover:bg-raised hover:text-ink"
         >
-          <X size={14} />
+          <X size={16} strokeWidth={1.5} />
         </button>
       </div>
     </div>

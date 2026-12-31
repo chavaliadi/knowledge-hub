@@ -37,39 +37,42 @@ export default function TagPickerSection({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-bold text-brand-textMuted uppercase tracking-wider">Tags</label>
+        <span className="text-xs font-medium text-ink-secondary">Tags</span>
         <button
           type="button"
           onClick={() => setShowAddTag(!showAddTag)}
-          className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-accentLight hover:underline"
+          className="inline-flex items-center gap-1 text-xs font-medium text-accent-text hover:underline"
         >
-          <Plus size={12} />
-          <span>Create Tag</span>
+          <Plus size={14} strokeWidth={1.5} />
+          <span>New tag</span>
         </button>
       </div>
 
       {showAddTag && (
-        <div className="flex gap-1.5 p-3 rounded-xl bg-brand-dark/50 border border-brand-border/40 animate-in slide-in-from-top-1 duration-150">
+        <div className="flex gap-2 rounded-lg border border-line bg-code p-2">
           <input
             type="text"
             value={newTagName}
             onChange={(e) => setNewTagName(e.target.value)}
+            aria-label="New tag name"
             placeholder="e.g. backend"
-            className="flex-1 bg-brand-dark border border-brand-border px-2.5 py-1.5 rounded-lg text-xs text-brand-textMain focus:outline-none focus:border-brand-accent/50"
+            className="input-control h-8 flex-1 px-2.5 py-1 text-xs"
           />
           <button
             type="button"
             onClick={handleCreateTagSubmit}
-            className="px-3 py-1.5 bg-brand-accent hover:bg-brand-accentLight text-white rounded-lg text-xs font-bold"
+            className="h-8 rounded-lg bg-accent px-3 text-xs font-medium text-accent-ink transition-colors duration-150 ease-ui hover:bg-accent-hover"
           >
-            Create
+            Add
           </button>
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-1 bg-brand-dark/20 border border-brand-border/20 rounded-xl">
+      <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto rounded-lg border border-line bg-code p-2">
         {tags.length === 0 ? (
-          <span className="text-xs text-brand-textMuted/40 italic p-1 select-none">No tags available. Create one above!</span>
+          <span className="p-1 text-xs text-ink-muted select-none">
+            No tags yet. Create one above.
+          </span>
         ) : (
           tags.map((tag) => (
             <TagBadge

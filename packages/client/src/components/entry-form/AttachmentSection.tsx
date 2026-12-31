@@ -1,4 +1,4 @@
-import { UploadCloud, File, Trash, Loader2 } from 'lucide-react';
+import { UploadCloud, File, Trash2, Loader2 } from 'lucide-react';
 import type { FormAttachment, UploadBatchState } from './useAttachmentUpload';
 
 interface AttachmentSectionProps {
@@ -22,64 +22,79 @@ export default function AttachmentSection({
 }: AttachmentSectionProps) {
   return (
     <div className="space-y-2">
-      <label className="text-xs font-bold text-brand-textMuted uppercase tracking-wider">Attachments</label>
+      <label htmlFor="entry-attachments" className="block text-xs font-medium text-ink-secondary">
+        Attachments
+      </label>
       <div
         onDragEnter={onDrag}
         onDragOver={onDrag}
         onDragLeave={onDrag}
         onDrop={onDrop}
-        className={`relative flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-xl transition-all cursor-pointer bg-brand-dark/20
-          ${isDragActive
-            ? 'border-brand-accent bg-brand-accent/5 scale-[1.01]'
-            : 'border-brand-border/60 hover:border-brand-accent/40'
-          }
-        `}
+        className={`relative flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed bg-code p-6 transition-colors duration-150 ease-ui focus-within:border-accent-text ${
+          isDragActive
+            ? 'border-accent bg-accent-soft'
+            : 'border-line-strong hover:border-accent/60'
+        }`}
       >
         <input
+          id="entry-attachments"
           type="file"
           multiple
           accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
           onChange={onFileInputChange}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          aria-label="Upload attachments"
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         />
-        <UploadCloud size={28} className={`mb-2 transition-colors ${isDragActive ? 'text-brand-accentLight' : 'text-brand-textMuted'}`} />
-        <p className="text-xs font-semibold text-brand-textMain text-center">
-          Drag and drop files here, or <span className="text-brand-accentLight hover:underline">browse</span>
+        <UploadCloud
+          size={20}
+          strokeWidth={1.5}
+          className={`mb-2 transition-colors duration-150 ease-ui ${
+            isDragActive ? 'text-accent-text' : 'text-ink-muted'
+          }`}
+        />
+        <p className="text-center text-xs font-medium text-ink">
+          Drop files here or <span className="text-accent-text">browse</span>
         </p>
-        <p className="text-[10px] text-brand-textMuted/65 mt-1">PDF, PNG, JPEG, WebP (Max 10 MB)</p>
+        <p className="mt-1 text-xs text-ink-muted">PDF, PNG, JPEG, WebP up to 10 MB</p>
       </div>
 
       {uploadBatch && (
-        <div className="flex items-center gap-2 text-xs text-brand-accentLight font-semibold px-1">
-          <Loader2 size={12} className="animate-spin" />
-          <span>Uploading file {uploadBatch.current} of {uploadBatch.total}...</span>
+        <div className="flex items-center gap-2 px-1 text-xs text-accent-text">
+          <Loader2 size={14} strokeWidth={1.5} className="animate-spin" />
+          <span className="tabular-nums">
+            Uploading file {uploadBatch.current} of {uploadBatch.total}...
+          </span>
         </div>
       )}
 
       {attachments.length > 0 && (
-        <div className="space-y-2 max-h-40 overflow-y-auto mt-2 p-1">
+        <div className="mt-2 max-h-40 space-y-2 overflow-y-auto">
           {attachments.map((att) => (
-            <div key={att.id} className="flex items-center justify-between p-2.5 rounded-xl bg-brand-dark/40 border border-brand-border/40 text-xs font-medium">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <File size={16} className="text-brand-textMuted shrink-0" />
+            <div
+              key={att.id}
+              className="flex items-center justify-between gap-2 rounded-lg border border-line bg-code px-3 py-2 text-xs"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <File size={16} strokeWidth={1.5} className="shrink-0 text-ink-muted" />
                 <div className="min-w-0">
-                  <p className="text-brand-textMain truncate font-semibold">{att.name}</p>
-                  <p className="text-[9px] text-brand-textMuted/70 font-semibold mt-0.5">
+                  <p className="truncate font-medium text-ink">{att.name}</p>
+                  <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-muted">
                     {(att.size / 1024 / 1024).toFixed(2)} MB · {att.status}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex shrink-0 items-center gap-2">
                 {att.status === 'uploading' && (
-                  <Loader2 size={12} className="animate-spin text-brand-accentLight" />
+                  <Loader2 size={14} strokeWidth={1.5} className="animate-spin text-accent-text" />
                 )}
                 <button
                   type="button"
                   onClick={() => onRemoveAttachment(att.id)}
-                  className="p-1 rounded hover:bg-brand-border/40 text-brand-textMuted hover:text-red-400 transition-colors"
+                  aria-label={`Remove ${att.name}`}
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 ease-ui hover:bg-danger-soft hover:text-danger"
                 >
-                  <Trash size={12} />
+                  <Trash2 size={14} strokeWidth={1.5} />
                 </button>
               </div>
             </div>
