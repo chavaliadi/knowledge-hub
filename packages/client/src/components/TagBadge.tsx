@@ -12,25 +12,27 @@ export default function TagBadge({ tag, onClick, onRemove, active }: TagBadgePro
   return (
     <span
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold select-none transition-all cursor-pointer
-        ${active 
-          ? 'bg-indigo-600/20 text-indigo-400 border border-indigo-500/40 shadow-sm shadow-indigo-500/10' 
-          : 'bg-brand-border/40 text-brand-textMuted border border-brand-border/20 hover:border-brand-border hover:bg-brand-border/60 hover:text-brand-textMain'
-        }
-      `}
+      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs select-none transition-colors duration-150 ease-ui ${
+        onClick ? 'cursor-pointer' : ''
+      } ${
+        active
+          ? 'border-accent/40 bg-accent-soft text-accent-text'
+          : 'border-line bg-raised/70 text-ink-secondary hover:border-line-strong hover:text-ink'
+      }`}
     >
-      <Hash size={11} className="opacity-70" />
+      <Hash size={12} strokeWidth={1.5} className="text-ink-muted" />
       <span>{tag.name}</span>
       {onRemove && (
         <button
           type="button"
+          aria-label={`Remove tag ${tag.name}`}
           onClick={(e) => {
             e.stopPropagation();
             onRemove();
           }}
-          className="ml-1 p-0.5 rounded-full hover:bg-brand-dark/55 text-brand-textMuted hover:text-brand-textMain transition-colors"
+          className="ml-0.5 rounded p-0.5 text-ink-muted transition-colors duration-150 ease-ui hover:bg-surface hover:text-ink"
         >
-          <X size={10} />
+          <X size={12} strokeWidth={1.5} />
         </button>
       )}
     </span>

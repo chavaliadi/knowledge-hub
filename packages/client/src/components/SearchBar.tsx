@@ -12,18 +12,16 @@ interface SearchBarProps {
 export default function SearchBar({
   value,
   onChange,
-  placeholder = 'Search titles, notes, content...',
+  placeholder = 'Search entries',
   aiSearch,
   onAiToggle
 }: SearchBarProps) {
   const [localValue, setLocalValue] = useState(value);
 
-  // Sync state if prop changes externally
   useEffect(() => {
     setLocalValue(value);
   }, [value]);
 
-  // Debounce the change event by 300ms
   useEffect(() => {
     const handler = setTimeout(() => {
       onChange(localValue);
@@ -36,23 +34,21 @@ export default function SearchBar({
 
   return (
     <div className="relative w-full">
-      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-brand-textMuted">
-        <Search size={16} className={aiSearch ? 'text-purple-400' : ''} />
+      <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-ink-muted">
+        <Search size={16} strokeWidth={1.5} className={aiSearch ? 'text-accent-text' : ''} />
       </div>
       <input
         type="text"
         value={localValue}
         onChange={(e) => setLocalValue(e.target.value)}
-        placeholder={aiSearch ? 'Ask concepts: e.g. "message queues caching"' : placeholder}
-        className={`block w-full pl-10 pr-20 py-2.5 bg-brand-card/60 border rounded-xl text-sm text-brand-textMain placeholder-brand-textMuted/60 focus:outline-none transition-all font-medium
-          ${aiSearch 
-            ? 'border-purple-500/40 focus:border-purple-500/60 focus:bg-brand-card/90 shadow-md shadow-purple-500/5 focus:ring-1 focus:ring-purple-500/30' 
-            : 'border-brand-border focus:border-brand-accent/50 focus:bg-brand-card/90'
-          }
-        `}
+        aria-label={aiSearch ? 'Semantic search' : 'Search entries'}
+        placeholder={aiSearch ? 'Search by concept' : placeholder}
+        className={`input-control min-h-[40px] pl-9 pr-20 ${
+          aiSearch ? 'border-accent/60 bg-surface' : 'bg-surface'
+        }`}
       />
-      
-      <div className="absolute inset-y-0 right-0 pr-3 flex items-center gap-1.5">
+
+      <div className="absolute inset-y-0 right-0 flex items-center gap-1 pr-1.5">
         {localValue && (
           <button
             type="button"
@@ -60,24 +56,26 @@ export default function SearchBar({
               setLocalValue('');
               onChange('');
             }}
-            className="p-1 rounded-lg text-brand-textMuted hover:text-brand-textMain transition-colors"
+            aria-label="Clear search"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 ease-ui hover:bg-raised hover:text-ink"
           >
-            <X size={15} />
+            <X size={14} strokeWidth={1.5} />
           </button>
         )}
-        
+
         <button
           type="button"
           onClick={() => onAiToggle(!aiSearch)}
-          className={`p-1.5 rounded-lg border transition-all select-none
-            ${aiSearch 
-              ? 'bg-purple-600/20 border-purple-500/40 text-purple-400 shadow-sm shadow-purple-500/10 scale-105' 
-              : 'bg-transparent border-transparent text-brand-textMuted hover:text-purple-400 hover:bg-purple-500/5'
-            }
-          `}
-          title={aiSearch ? 'Disable AI Search' : 'Enable AI Search'}
+          aria-label={aiSearch ? 'Disable AI semantic search' : 'Enable AI semantic search'}
+          aria-pressed={aiSearch}
+          title={aiSearch ? 'AI semantic search on' : 'AI semantic search off'}
+          className={`flex h-7 w-7 items-center justify-center rounded-md border transition-colors duration-150 ease-ui ${
+            aiSearch
+              ? 'border-accent/40 bg-accent-soft text-accent-text'
+              : 'border-transparent text-ink-muted hover:bg-raised hover:text-ink'
+          }`}
         >
-          <Sparkles size={14} className={aiSearch ? 'animate-pulse' : ''} />
+          <Sparkles size={14} strokeWidth={1.5} />
         </button>
       </div>
     </div>

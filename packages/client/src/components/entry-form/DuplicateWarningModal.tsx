@@ -16,7 +16,7 @@ export default function DuplicateWarningModal({
 }: DuplicateWarningModalProps) {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="glass-card w-full max-w-md p-6 border border-amber-500/30 bg-brand-dark/95 shadow-xl shadow-amber-500/5 animate-in zoom-in-95 duration-200">
+      <div className="panel w-full max-w-md p-6 border border-accent/40 bg-surface shadow-float">
         <div className="flex items-center gap-3 text-amber-400 mb-4">
           <AlertTriangle size={24} className="animate-pulse" />
           <h3 className="text-lg font-bold text-brand-textMain leading-tight">Similar Save Found!</h3>

@@ -149,7 +149,7 @@ export default function EntryForm({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-brand-dark/80 backdrop-blur-sm">
       <div className="absolute inset-0 cursor-default" onClick={onClose}></div>
 
-      <div className="glass-card w-full max-w-lg relative z-10 flex flex-col max-h-[90vh] shadow-2xl border-brand-border/60 animate-in fade-in zoom-in-95 duration-150">
+      <div className="panel w-full max-w-lg relative z-10 flex flex-col max-h-[90vh] shadow-float border-line-strong">
         <div className="flex items-center justify-between p-5 border-b border-brand-border/40">
           <h2 className="text-base font-bold text-brand-textMain">
             {entry ? 'Edit Saved Knowledge' : 'Save New Knowledge'}

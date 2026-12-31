@@ -95,7 +95,7 @@ export default function EntryDetail({
       onClick={onClose}
     >
       <div
-        className="glass-card w-full max-w-2xl relative z-10 flex flex-col max-h-[90vh] shadow-2xl border-brand-border/60 animate-in fade-in zoom-in-95 duration-200 overflow-hidden"
+        className="panel w-full max-w-2xl relative z-10 flex flex-col max-h-[90vh] shadow-float border-line-strong overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className={`h-1 w-full ${cfg.bar} opacity-70`} />

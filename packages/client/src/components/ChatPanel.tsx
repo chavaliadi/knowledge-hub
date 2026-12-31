@@ -321,7 +321,7 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
           ${
             isOpen
               ? 'bg-rose-600 shadow-rose-600/10'
-              : 'bg-indigo-600 hover:bg-indigo-500 shadow-indigo-600/25 glow-text'
+              : 'bg-accent text-accent-ink hover:bg-accent-hover'
           }
         `}
       >
@@ -330,7 +330,7 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
 
       {/* Floating Chat Window Panel */}
       {isOpen && (
-        <div className="absolute bottom-16 right-0 w-[92vw] sm:w-[420px] h-[550px] glass-card border border-brand-border/60 shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-5 duration-200">
+        <div className="absolute bottom-16 right-0 w-[92vw] sm:w-[420px] h-[550px] panel border-line-strong shadow-float flex flex-col overflow-hidden">
           {/* Header */}
           <div className="flex items-center justify-between p-4 border-b border-brand-border/40 bg-brand-card/30">
             <div className="flex items-center gap-2">

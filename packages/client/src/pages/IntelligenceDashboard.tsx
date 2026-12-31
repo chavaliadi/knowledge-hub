@@ -131,7 +131,7 @@ export default function IntelligenceDashboard() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         
         {/* Gauge Widget */}
-        <div className="glass-card p-6 flex flex-col items-center justify-center text-center relative border-brand-border/40 min-h-[220px]">
+        <div className="panel p-6 flex flex-col items-center justify-center text-center relative border-line min-h-[220px]">
           <div className="absolute top-4 right-4 relative">
             <button
               onMouseEnter={() => setShowTooltip(true)}
@@ -170,7 +170,7 @@ export default function IntelligenceDashboard() {
         </div>
 
         {/* Gemini Overall Insight */}
-        <div className="md:col-span-2 glass-card p-6 flex flex-col justify-between border-brand-border/40 min-h-[220px]">
+        <div className="md:col-span-2 panel p-6 flex flex-col justify-between border-line min-h-[220px]">
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-purple-400">
               <Sparkles size={16} className="animate-pulse" />
@@ -193,7 +193,7 @@ export default function IntelligenceDashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         
         {/* Domain Scores Bar */}
-        <div className="glass-card p-6 border-brand-border/40">
+        <div className="panel p-6 border-line">
           <div className="flex items-center gap-2 mb-5">
             <Layout size={15} className="text-brand-accentLight" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-brand-textMuted">Domain Coverage Breakdown</h3>
@@ -218,7 +218,7 @@ export default function IntelligenceDashboard() {
         </div>
 
         {/* Suggested Next Topics */}
-        <div className="glass-card p-6 border-brand-border/40">
+        <div className="panel p-6 border-line">
           <div className="flex items-center gap-2 mb-5">
             <Compass size={15} className="text-purple-400" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-brand-textMuted">AI Study Suggestions</h3>

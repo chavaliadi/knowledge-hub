@@ -86,7 +86,7 @@ export default function EntryCard({
 
   return (
     <div
-      className={`glass-card p-5 flex flex-col justify-between entry-card-transition ${borderColor} relative overflow-hidden group cursor-pointer
+      className={`panel p-5 flex flex-col justify-between transition-colors duration-150 ease-ui hover:border-line-strong ${borderColor} relative overflow-hidden group cursor-pointer
         ${entry.is_pinned ? 'border-r border-t border-brand-accent/30 shadow-md shadow-brand-accent/5' : ''}
       `}
       onClick={() => onViewDetail(entry)}

@@ -327,7 +327,7 @@ export default function GraphView({ onViewEntry }: GraphViewProps) {
     <div className="flex-1 flex flex-col md:flex-row h-full min-h-0 overflow-hidden bg-brand-dark p-4 md:p-6 gap-6">
       
       {/* ── Graph Canvas Pane ── */}
-      <div className="flex-1 flex flex-col glass-card border border-brand-border/40 rounded-2xl overflow-hidden relative shadow-lg">
+      <div className="flex-1 flex flex-col panel border border-line rounded-xl overflow-hidden relative">
         {/* Canvas Toolbar controls */}
         <div className="absolute top-4 left-4 z-10 flex items-center gap-1.5 bg-brand-card/80 border border-brand-border/40 p-1.5 rounded-xl backdrop-blur-md">
           <button
@@ -539,7 +539,7 @@ export default function GraphView({ onViewEntry }: GraphViewProps) {
       </div>
 
       {/* ── Relationship Detail Pane ── */}
-      <div className="w-full md:w-80 shrink-0 flex flex-col gap-5 glass-card border border-brand-border/40 p-5 rounded-2xl bg-brand-card/10">
+      <div className="w-full md:w-80 shrink-0 flex flex-col gap-5 panel border border-line p-5 rounded-xl bg-surface">
         <div className="flex items-center gap-2 border-b border-brand-border/40 pb-3">
           <Network size={18} className="text-brand-accentLight" />
           <h3 className="font-bold text-sm text-brand-textMain">Graph Inspector</h3>

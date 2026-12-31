@@ -694,3 +694,9 @@ Selected pages from the initial project blueprint document:
 * [Blueprint Overview](docs/images/blueprint-overview.webp)
 * [Tech Stack Rationale](docs/images/blueprint-stack.webp)
 * [Seven-Day Build Plan](docs/images/blueprint-build-plan.webp)
+
+---
+
+## Acknowledgements
+
+UI polish guided by the [unslop](https://github.com/heydamir/unslop) skill by Damir Sokolovsky (@heydamir).
