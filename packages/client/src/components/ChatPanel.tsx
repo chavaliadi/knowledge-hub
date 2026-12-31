@@ -35,7 +35,7 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Hello! I am your AI Knowledge Assistant. Ask me anything about your saved notes, bookmarks, code snippets, or resources, and I will synthesize an answer from your personal library.',
+      text: 'Ask a question about your saved notes, bookmarks, snippets, or resources. Answers include citations to source entries.',
     },
   ]);
   const [input, setInput] = useState('');
@@ -77,7 +77,7 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
         {
           id: 'welcome',
           role: 'assistant',
-          text: 'Hello! I am your AI Knowledge Assistant. Ask me anything about your saved notes, bookmarks, code snippets, or resources, and I will synthesize an answer from your personal library.',
+          text: 'Ask a question about your saved notes, bookmarks, snippets, or resources. Answers include citations to source entries.',
         },
       ]);
     }
@@ -314,79 +314,79 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
 
   return (
     <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
-      {/* Floating Toggle Button */}
       <button
+        type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`flex items-center justify-center p-4 rounded-full text-white shadow-2xl transition-all scale-100 hover:scale-[1.03] active:scale-[0.98] select-none
-          ${
-            isOpen
-              ? 'bg-rose-600 shadow-rose-600/10'
-              : 'bg-indigo-600 hover:bg-indigo-500 shadow-indigo-600/25 glow-text'
-          }
-        `}
+        aria-label={isOpen ? 'Close chat' : 'Open chat'}
+        aria-expanded={isOpen}
+        className={`flex h-12 w-12 items-center justify-center rounded-full shadow-float transition-colors duration-150 ease-ui ${
+          isOpen
+            ? 'border border-line-strong bg-raised text-ink hover:bg-surface'
+            : 'bg-accent text-accent-ink hover:bg-accent-hover'
+        }`}
       >
-        {isOpen ? <X size={22} /> : <MessageSquare size={22} />}
+        {isOpen ? <X size={20} strokeWidth={1.5} /> : <MessageSquare size={20} strokeWidth={1.5} />}
       </button>
 
-      {/* Floating Chat Window Panel */}
       {isOpen && (
-        <div className="absolute bottom-16 right-0 w-[92vw] sm:w-[420px] h-[550px] glass-card border border-brand-border/60 shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-5 duration-200">
-          {/* Header */}
-          <div className="flex items-center justify-between p-4 border-b border-brand-border/40 bg-brand-card/30">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-brand-accentLight">
-                <Sparkles size={16} />
+        <div
+          role="dialog"
+          aria-label="Library chat"
+          className="panel absolute bottom-14 right-0 flex h-[540px] max-h-[80vh] w-[92vw] flex-col overflow-hidden border-line-strong shadow-float sm:w-[400px]"
+        >
+          <div className="flex items-center justify-between border-b border-line bg-sidebar px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-accent-text">
+                <Sparkles size={16} strokeWidth={1.5} />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-brand-textMain">AI Knowledge Assistant</h3>
-                <span className="text-[9px] font-semibold text-brand-textMuted uppercase tracking-wider">
-                  Retrieval Grounded (RAG)
-                </span>
+                <h3 className="text-sm font-medium leading-tight text-ink">Library chat</h3>
+                <span className="text-xs text-ink-muted">Grounded in your saved entries</span>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               <button
+                type="button"
                 onClick={handleClearChat}
-                className="p-1.5 rounded-lg hover:bg-brand-border/30 text-brand-textMuted hover:text-brand-textMain transition-all"
+                aria-label="Clear chat history"
                 title="Clear chat history"
+                className="flex h-8 w-8 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 ease-ui hover:bg-raised hover:text-ink"
               >
-                <Trash2 size={14} />
+                <Trash2 size={14} strokeWidth={1.5} />
               </button>
               <button
+                type="button"
                 onClick={() => setIsOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-brand-border/30 text-brand-textMuted hover:text-brand-textMain transition-all"
+                aria-label="Close chat"
+                className="flex h-8 w-8 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 ease-ui hover:bg-raised hover:text-ink"
               >
-                <X size={14} />
+                <X size={16} strokeWidth={1.5} />
               </button>
             </div>
           </div>
 
-          {/* Messages List Area */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-brand-dark/20">
+          <div className="flex-1 space-y-4 overflow-y-auto bg-canvas p-4">
             {messages.map((msg) => {
               const isUser = msg.role === 'user';
               return (
                 <div
                   key={msg.id}
-                  className={`flex flex-col max-w-[85%] ${isUser ? 'ml-auto items-end' : 'mr-auto items-start'}`}
+                  className={`flex max-w-[85%] flex-col ${isUser ? 'ml-auto items-end' : 'mr-auto items-start'}`}
                 >
-                  {/* Bubble */}
                   <div
-                    className={`p-3 rounded-2xl text-xs leading-relaxed font-medium whitespace-pre-wrap
-                      ${
-                        isUser
-                          ? 'bg-indigo-600 text-white rounded-br-none shadow-md'
-                          : msg.error
-                          ? 'bg-red-500/10 border border-red-500/20 text-red-400 rounded-bl-none'
-                          : 'bg-brand-card border border-brand-border/40 text-brand-textMain rounded-bl-none'
-                      }
-                    `}
+                    className={`whitespace-pre-wrap rounded-xl border px-3 py-2 text-sm leading-relaxed ${
+                      isUser
+                        ? 'border-line-strong bg-raised text-ink'
+                        : msg.error
+                        ? 'border-danger/30 bg-danger-soft text-danger'
+                        : 'border-line bg-surface text-ink-secondary'
+                    }`}
                   >
                     {msg.loading ? (
-                      <div className="flex items-center gap-2 text-brand-textMuted">
-                        <Loader2 size={12} className="animate-spin text-brand-accentLight" />
-                        <span>Searching database & preparing answer...</span>
+                      <div className="flex items-center gap-2 text-ink-muted">
+                        <Loader2 size={14} strokeWidth={1.5} className="animate-spin text-accent-text" />
+                        <span>Searching library and generating answer...</span>
                       </div>
                     ) : (
                       <div className="space-y-2">
@@ -395,9 +395,9 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
                           <button
                             type="button"
                             onClick={() => submitMessage(msg.retryText!)}
-                            className="inline-flex items-center gap-1 bg-brand-card hover:bg-brand-border/40 border border-brand-border/50 hover:border-brand-border px-2 py-0.5 rounded-md text-[10px] font-semibold text-brand-textMain transition-all select-none"
+                            className="inline-flex items-center gap-1 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs font-medium text-ink transition-colors duration-150 ease-ui hover:bg-raised"
                           >
-                            <RotateCcw size={10} />
+                            <RotateCcw size={12} strokeWidth={1.5} />
                             <span>Retry</span>
                           </button>
                         )}
@@ -405,23 +405,20 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
                     )}
                   </div>
 
-                  {/* Grounded Citation Sources */}
                   {!isUser && msg.citations && msg.citations.length > 0 && (
-                    <div className="mt-2 space-y-1 w-full">
-                      <span className="text-[9px] font-bold text-brand-textMuted/75 uppercase tracking-wider block">
-                        Cited Sources:
-                      </span>
+                    <div className="mt-2 w-full space-y-1.5">
+                      <span className="block text-xs font-medium text-ink-muted">Sources</span>
                       <div className="flex flex-wrap gap-1.5">
                         {msg.citations.map((cit) => (
                           <button
                             key={cit.id}
+                            type="button"
                             onClick={() => handleCitationClick(cit.id)}
-                            className="inline-flex items-center gap-1 bg-brand-card hover:bg-brand-border/40 border border-brand-border/50 hover:border-brand-border px-2 py-0.5 rounded-md text-[10px] font-semibold text-brand-accentLight transition-all select-none"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-1 text-xs font-medium text-accent-text transition-colors duration-150 ease-ui hover:border-accent/40 hover:underline"
                           >
-                            <BookOpen size={10} />
-                            <span>
-                              [{cit.index}] {cit.title}
-                            </span>
+                            <BookOpen size={12} strokeWidth={1.5} className="shrink-0" />
+                            <span className="font-mono tabular-nums">[{cit.index}]</span>
+                            <span className="truncate max-w-[200px]">{cit.title}</span>
                           </button>
                         ))}
                       </div>
@@ -433,24 +430,25 @@ export default function ChatPanel({ onViewEntry }: ChatPanelProps) {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Input Box Form */}
           <form
             onSubmit={handleSend}
-            className="p-3 border-t border-brand-border/40 bg-brand-card/20 flex gap-2"
+            className="flex gap-2 border-t border-line bg-sidebar p-3"
           >
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about your saves..."
-              className="flex-1 bg-brand-dark border border-brand-border px-3 py-2 rounded-xl text-xs text-brand-textMain placeholder-brand-textMuted/45 focus:outline-none focus:border-brand-accent/50 focus:bg-brand-dark/80 transition-all font-medium"
+              aria-label="Ask about your saved entries"
+              placeholder="Ask about your entries"
+              className="input-control min-h-[40px] flex-1"
             />
             <button
               type="submit"
               disabled={!input.trim()}
-              className="p-2 bg-indigo-600 hover:bg-indigo-500 disabled:bg-indigo-600/30 text-white rounded-xl shadow-lg transition-all active:scale-[0.97]"
+              aria-label="Send message"
+              className="btn-primary h-10 w-10 shrink-0 p-0"
             >
-              {isGenerating ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+              {isGenerating ? <Loader2 size={16} strokeWidth={1.5} className="animate-spin" /> : <Send size={16} strokeWidth={1.5} />}
             </button>
           </form>
         </div>

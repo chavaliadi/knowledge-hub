@@ -42,12 +42,10 @@ export default function Sidebar({
   const [newCollectionName, setNewCollectionName] = useState('');
   const [isAddingCollection, setIsAddingCollection] = useState(false);
 
-  // Compute tag counts based on stored entries
   const getTagCount = (tagId: string) => {
     return entries.filter((e) => e.tags.some((t) => t.id === tagId)).length;
   };
 
-  // Compute collection counts
   const getCollectionCount = (collectionId: string) => {
     return entries.filter((e) => e.collection_id === collectionId).length;
   };
@@ -72,144 +70,147 @@ export default function Sidebar({
 
   const favoriteCount = entries.filter((e) => e.is_favorite).length;
 
+  const navItemClass = (active: boolean) =>
+    `flex h-9 w-full items-center justify-between rounded-lg px-3 text-sm transition-colors duration-150 ease-ui border ${
+      active
+        ? 'bg-raised border-line-strong text-ink font-medium'
+        : 'border-transparent text-ink-secondary hover:bg-raised/60 hover:text-ink'
+    }`;
+
   return (
-    <aside className="w-64 border-r border-brand-border/40 bg-brand-dark/40 flex flex-col h-full overflow-hidden select-none">
-      {/* Brand Header */}
-      <div className="p-6 border-b border-brand-border/40 flex items-center gap-3">
-        <div className="p-2 rounded-lg bg-brand-accent/15 border border-brand-accent/20 text-brand-accentLight shadow-inner">
-          <BookOpen size={20} className="glow-text" />
+    <aside className="flex h-full w-full md:w-64 flex-col overflow-hidden border-r border-line bg-sidebar select-none">
+      <div className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-4">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-accent-text">
+          <BookOpen size={16} strokeWidth={1.5} />
         </div>
-        <div>
-          <h1 className="font-bold text-lg leading-tight tracking-tight text-brand-textMain">KnowledgeHub</h1>
-          <span className="text-[10px] uppercase tracking-wider text-brand-textMuted/70 font-semibold">Personal KB</span>
+        <div className="min-w-0">
+          <h1 className="truncate text-base font-medium leading-none tracking-tight text-ink">
+            KnowledgeHub
+          </h1>
+          <span className="mt-1 block text-xs leading-none text-ink-muted">
+            Personal library
+          </span>
         </div>
       </div>
 
-      {/* Navigation & Stats */}
-      <div className="p-4 flex flex-col gap-1 border-b border-brand-border/20">
+      <nav aria-label="Primary" className="flex flex-col gap-1 border-b border-line p-3">
         <button
+          type="button"
           onClick={() => {
             onSelectFilter('all');
             onSelectTag(null);
             onSelectCollection(null);
           }}
-          className={`flex items-center justify-between w-full px-3 py-2 rounded-xl text-sm font-medium transition-all
-            ${activeFilter === 'all' && !activeTag && !activeCollectionId
-              ? 'bg-brand-card border border-brand-border/50 text-brand-textMain shadow-sm'
-              : 'text-brand-textMuted hover:bg-brand-card/40 hover:text-brand-textMain'
-            }
-          `}
+          className={navItemClass(activeFilter === 'all' && !activeTag && !activeCollectionId)}
         >
-          <div className="flex items-center gap-2.5">
-            <BookOpen size={16} />
-            <span>All Entries</span>
-          </div>
-          <span className="text-xs bg-brand-border/50 px-2 py-0.5 rounded-full text-brand-textMuted font-bold">
+          <span className="flex items-center gap-2.5">
+            <BookOpen size={16} strokeWidth={1.5} className="shrink-0 text-ink-muted" />
+            <span>All entries</span>
+          </span>
+          <span className="font-mono text-xs tabular-nums text-ink-muted">
             {entries.length}
           </span>
         </button>
 
         <button
+          type="button"
           onClick={() => {
             onSelectFilter('favorites');
             onSelectTag(null);
             onSelectCollection(null);
           }}
-          className={`flex items-center justify-between w-full px-3 py-2 rounded-xl text-sm font-medium transition-all
-            ${activeFilter === 'favorites' && !activeTag && !activeCollectionId
-              ? 'bg-brand-card border border-brand-border/50 text-brand-textMain shadow-sm'
-              : 'text-brand-textMuted hover:bg-brand-card/40 hover:text-brand-textMain'
-            }
-          `}
+          className={navItemClass(activeFilter === 'favorites' && !activeTag && !activeCollectionId)}
         >
-          <div className="flex items-center gap-2.5">
-            <Star size={16} className={favoriteCount > 0 ? 'text-amber-400 fill-amber-400/20' : ''} />
+          <span className="flex items-center gap-2.5">
+            <Star
+              size={16}
+              strokeWidth={1.5}
+              className={`shrink-0 ${favoriteCount > 0 ? 'text-accent-text' : 'text-ink-muted'}`}
+            />
             <span>Favorites</span>
-          </div>
-          <span className="text-xs bg-brand-border/50 px-2 py-0.5 rounded-full text-brand-textMuted font-bold">
+          </span>
+          <span className="font-mono text-xs tabular-nums text-ink-muted">
             {favoriteCount}
           </span>
         </button>
 
         <button
+          type="button"
           onClick={() => {
             onSelectFilter('intelligence');
             onSelectTag(null);
             onSelectCollection(null);
           }}
-          className={`flex items-center justify-between w-full px-3 py-2 rounded-xl text-sm font-medium transition-all
-            ${activeFilter === 'intelligence' && !activeTag && !activeCollectionId
-              ? 'bg-purple-600/10 border border-purple-500/30 text-purple-400 shadow-sm'
-              : 'text-brand-textMuted hover:bg-brand-card/40 hover:text-brand-textMain hover:text-purple-400'
-            }
-          `}
+          className={navItemClass(activeFilter === 'intelligence' && !activeTag && !activeCollectionId)}
         >
-          <div className="flex items-center gap-2.5">
-            <Brain size={16} className={activeFilter === 'intelligence' ? 'text-purple-400' : ''} />
-            <span>AI Intelligence</span>
-          </div>
+          <span className="flex items-center gap-2.5">
+            <Brain
+              size={16}
+              strokeWidth={1.5}
+              className={`shrink-0 ${activeFilter === 'intelligence' ? 'text-accent-text' : 'text-ink-muted'}`}
+            />
+            <span>Intelligence</span>
+          </span>
         </button>
 
         <button
+          type="button"
           onClick={() => {
             onSelectFilter('graph');
             onSelectTag(null);
             onSelectCollection(null);
           }}
-          className={`flex items-center justify-between w-full px-3 py-2 rounded-xl text-sm font-medium transition-all
-            ${activeFilter === 'graph' && !activeTag && !activeCollectionId
-              ? 'bg-indigo-600/10 border border-indigo-500/30 text-indigo-400 shadow-sm'
-              : 'text-brand-textMuted hover:bg-brand-card/40 hover:text-brand-textMain hover:text-indigo-400'
-            }
-          `}
+          className={navItemClass(activeFilter === 'graph' && !activeTag && !activeCollectionId)}
         >
-          <div className="flex items-center gap-2.5">
-            <Network size={16} className={activeFilter === 'graph' ? 'text-indigo-400' : ''} />
-            <span>Knowledge Graph</span>
-          </div>
+          <span className="flex items-center gap-2.5">
+            <Network
+              size={16}
+              strokeWidth={1.5}
+              className={`shrink-0 ${activeFilter === 'graph' ? 'text-accent-text' : 'text-ink-muted'}`}
+            />
+            <span>Concept graph</span>
+          </span>
         </button>
-      </div>
+      </nav>
 
-      {/* Main sidebar scroll area */}
-      <div className="flex-1 overflow-y-auto py-2 flex flex-col gap-4 min-h-0">
-        
-        {/* Collections section */}
-        <div className="px-4 flex flex-col">
-          <div className="flex items-center justify-between px-2 mb-2">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-brand-textMuted">Collections</span>
+      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 py-4">
+        <div className="flex flex-col">
+          <div className="mb-2 flex items-center justify-between px-2">
+            <span className="text-xs font-medium text-ink-muted">Collections</span>
             <button
+              type="button"
               onClick={() => setIsAddingCollection(!isAddingCollection)}
-              className="p-1 rounded-md hover:bg-brand-card/70 text-brand-textMuted hover:text-brand-textMain transition-all"
-              title="Create new collection"
+              aria-label="Create collection"
+              title="Create collection"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 ease-ui hover:bg-raised hover:text-ink"
             >
-              <Plus size={14} />
+              <Plus size={14} strokeWidth={1.5} />
             </button>
           </div>
 
-          {/* Inline new collection form */}
           {isAddingCollection && (
-            <form onSubmit={handleAddCollectionSubmit} className="mb-2 px-2 flex gap-1">
+            <form onSubmit={handleAddCollectionSubmit} className="mb-2 flex gap-1.5 px-1">
               <input
                 type="text"
                 value={newCollectionName}
                 onChange={(e) => setNewCollectionName(e.target.value)}
-                placeholder="Collection name..."
+                aria-label="Collection name"
+                placeholder="Collection name"
                 autoFocus
-                className="flex-1 bg-brand-card border border-brand-border px-2 py-1 rounded-lg text-xs text-brand-textMain placeholder-brand-textMuted/50 focus:outline-none focus:border-brand-accent/50"
+                className="input-control h-8 flex-1 px-2 py-1 text-xs"
               />
               <button
                 type="submit"
-                className="px-2 py-1 bg-brand-accent hover:bg-brand-accentLight rounded-lg text-xs text-white font-medium"
+                className="h-8 rounded-lg bg-accent px-2.5 text-xs font-medium text-accent-ink transition-colors duration-150 ease-ui hover:bg-accent-hover"
               >
                 Add
               </button>
             </form>
           )}
 
-          {/* Collection List */}
           <div className="flex flex-col gap-0.5">
             {collections.length === 0 ? (
-              <p className="text-xs text-brand-textMuted/50 italic px-2 py-1.5">No collections created yet.</p>
+              <p className="px-2 py-1.5 text-xs text-ink-muted">No collections yet</p>
             ) : (
               collections.map((col) => {
                 const count = getCollectionCount(col.id);
@@ -217,37 +218,45 @@ export default function Sidebar({
                 return (
                   <div
                     key={col.id}
-                    className={`group flex items-center justify-between px-3 py-1.5 rounded-xl text-sm transition-all cursor-pointer select-none
-                      ${isActive
-                        ? 'bg-brand-card border border-brand-border/50 text-indigo-400 font-semibold'
-                        : 'text-brand-textMuted hover:bg-brand-card/30 hover:text-brand-textMain'
-                      }
-                    `}
-                    onClick={() => {
-                      onSelectCollection(isActive ? null : col.id);
-                      onSelectTag(null);
-                      onSelectFilter('all');
-                    }}
+                    className={`group flex h-8 items-center justify-between rounded-lg border px-2 text-sm transition-colors duration-150 ease-ui ${
+                      isActive
+                        ? 'border-line-strong bg-raised text-ink font-medium'
+                        : 'border-transparent text-ink-secondary hover:bg-raised/60 hover:text-ink'
+                    }`}
                   >
-                    <div className="flex items-center gap-2.5">
-                      <Folder size={14} className={`opacity-60 ${isActive ? 'text-indigo-400' : ''}`} />
-                      <span className="truncate max-w-[120px]">{col.name}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-bold bg-brand-border/30 group-hover:bg-brand-border/50 px-1.5 py-0.2 rounded-full text-brand-textMuted transition-colors">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectCollection(isActive ? null : col.id);
+                        onSelectTag(null);
+                        onSelectFilter('all');
+                      }}
+                      className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                    >
+                      <Folder
+                        size={14}
+                        strokeWidth={1.5}
+                        className={`shrink-0 ${isActive ? 'text-accent-text' : 'text-ink-muted'}`}
+                      />
+                      <span className="truncate">{col.name}</span>
+                    </button>
+                    <div className="flex shrink-0 items-center gap-1 pl-2">
+                      <span className="font-mono text-xs tabular-nums text-ink-muted">
                         {count}
                       </span>
                       <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           if (confirm(`Delete collection "${col.name}"? Entries in this collection will be unlinked (not deleted).`)) {
                             onDeleteCollection(col.id);
                           }
                         }}
-                        className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-brand-border/50 text-brand-textMuted/60 hover:text-red-400 transition-all"
+                        aria-label={`Delete collection ${col.name}`}
                         title="Delete collection"
+                        className="flex h-6 w-6 items-center justify-center rounded text-ink-muted opacity-0 transition-opacity duration-150 ease-ui hover:bg-surface hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
                       >
-                        <Trash2 size={11} />
+                        <Trash2 size={12} strokeWidth={1.5} />
                       </button>
                     </div>
                   </div>
@@ -257,43 +266,43 @@ export default function Sidebar({
           </div>
         </div>
 
-        {/* Tags section */}
-        <div className="px-4 flex flex-col border-t border-brand-border/10 pt-4">
-          <div className="flex items-center justify-between px-2 mb-2">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-brand-textMuted">Tags</span>
+        <div className="flex flex-col border-t border-line pt-4">
+          <div className="mb-2 flex items-center justify-between px-2">
+            <span className="text-xs font-medium text-ink-muted">Tags</span>
             <button
+              type="button"
               onClick={() => setIsAddingTag(!isAddingTag)}
-              className="p-1 rounded-md hover:bg-brand-card/70 text-brand-textMuted hover:text-brand-textMain transition-all"
-              title="Create new tag"
+              aria-label="Create tag"
+              title="Create tag"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 ease-ui hover:bg-raised hover:text-ink"
             >
-              <Plus size={14} />
+              <Plus size={14} strokeWidth={1.5} />
             </button>
           </div>
 
-          {/* Inline new tag form */}
           {isAddingTag && (
-            <form onSubmit={handleAddTagSubmit} className="mb-2 px-2 flex gap-1">
+            <form onSubmit={handleAddTagSubmit} className="mb-2 flex gap-1.5 px-1">
               <input
                 type="text"
                 value={newTagName}
                 onChange={(e) => setNewTagName(e.target.value)}
-                placeholder="Tag name..."
+                aria-label="Tag name"
+                placeholder="Tag name"
                 autoFocus
-                className="flex-1 bg-brand-card border border-brand-border px-2 py-1 rounded-lg text-xs text-brand-textMain placeholder-brand-textMuted/50 focus:outline-none focus:border-brand-accent/50"
+                className="input-control h-8 flex-1 px-2 py-1 text-xs"
               />
               <button
                 type="submit"
-                className="px-2 py-1 bg-brand-accent hover:bg-brand-accentLight rounded-lg text-xs text-white font-medium"
+                className="h-8 rounded-lg bg-accent px-2.5 text-xs font-medium text-accent-ink transition-colors duration-150 ease-ui hover:bg-accent-hover"
               >
                 Add
               </button>
             </form>
           )}
 
-          {/* Tag List */}
           <div className="flex flex-col gap-0.5">
             {tags.length === 0 ? (
-              <p className="text-xs text-brand-textMuted/50 italic px-2 py-1.5">No tags created yet.</p>
+              <p className="px-2 py-1.5 text-xs text-ink-muted">No tags yet</p>
             ) : (
               tags.map((tag) => {
                 const count = getTagCount(tag.id);
@@ -301,37 +310,45 @@ export default function Sidebar({
                 return (
                   <div
                     key={tag.id}
-                    className={`group flex items-center justify-between px-3 py-1.5 rounded-xl text-sm transition-all cursor-pointer select-none
-                      ${isActive
-                        ? 'bg-brand-card border border-brand-border/50 text-indigo-400 font-semibold'
-                        : 'text-brand-textMuted hover:bg-brand-card/30 hover:text-brand-textMain'
-                      }
-                    `}
-                    onClick={() => {
-                      onSelectTag(isActive ? null : tag.name);
-                      onSelectCollection(null);
-                      onSelectFilter('all');
-                    }}
+                    className={`group flex h-8 items-center justify-between rounded-lg border px-2 text-sm transition-colors duration-150 ease-ui ${
+                      isActive
+                        ? 'border-line-strong bg-raised text-ink font-medium'
+                        : 'border-transparent text-ink-secondary hover:bg-raised/60 hover:text-ink'
+                    }`}
                   >
-                    <div className="flex items-center gap-2">
-                      <Hash size={14} className="opacity-60" />
-                      <span className="truncate max-w-[130px]">{tag.name}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-bold bg-brand-border/30 group-hover:bg-brand-border/50 px-1.5 py-0.2 rounded-full text-brand-textMuted transition-colors">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectTag(isActive ? null : tag.name);
+                        onSelectCollection(null);
+                        onSelectFilter('all');
+                      }}
+                      className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                    >
+                      <Hash
+                        size={14}
+                        strokeWidth={1.5}
+                        className={`shrink-0 ${isActive ? 'text-accent-text' : 'text-ink-muted'}`}
+                      />
+                      <span className="truncate">{tag.name}</span>
+                    </button>
+                    <div className="flex shrink-0 items-center gap-1 pl-2">
+                      <span className="font-mono text-xs tabular-nums text-ink-muted">
                         {count}
                       </span>
                       <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           if (confirm(`Delete tag #${tag.name}? This will remove it from all entries.`)) {
                             onDeleteTag(tag.id);
                           }
                         }}
-                        className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-brand-border/50 text-brand-textMuted/60 hover:text-red-400 transition-all"
+                        aria-label={`Delete tag ${tag.name}`}
                         title="Delete tag"
+                        className="flex h-6 w-6 items-center justify-center rounded text-ink-muted opacity-0 transition-opacity duration-150 ease-ui hover:bg-surface hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
                       >
-                        <Trash2 size={11} />
+                        <Trash2 size={12} strokeWidth={1.5} />
                       </button>
                     </div>
                   </div>
@@ -342,23 +359,20 @@ export default function Sidebar({
         </div>
       </div>
 
-      {/* User profile footer */}
-      <div className="p-4 border-t border-brand-border/40 bg-brand-card/20 flex flex-col gap-3 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-full bg-brand-accent/20 border border-brand-accent/30 flex items-center justify-center font-bold text-brand-accentLight">
+      <div className="flex shrink-0 flex-col gap-3 border-t border-line bg-surface/50 p-3">
+        <div className="flex items-center gap-2.5 px-1">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line-strong bg-raised text-xs font-medium text-ink">
             {user.email[0]?.toUpperCase() || 'U'}
           </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold text-brand-textMain truncate leading-none mb-1">Authenticated</p>
-            <p className="text-[10px] text-brand-textMuted truncate">{user.email}</p>
-          </div>
+          <p className="min-w-0 flex-1 truncate text-xs text-ink-secondary">{user.email}</p>
         </div>
         <button
+          type="button"
           onClick={onLogout}
-          className="flex items-center justify-center gap-2 w-full px-3 py-2 border border-brand-border/60 hover:border-red-500/30 hover:bg-red-500/5 text-xs text-brand-textMuted hover:text-red-400 rounded-xl font-medium transition-all"
+          className="flex min-h-[36px] w-full items-center justify-center gap-2 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors duration-150 ease-ui hover:border-danger/40 hover:bg-danger-soft hover:text-danger"
         >
-          <LogOut size={13} />
-          <span>Sign Out</span>
+          <LogOut size={14} strokeWidth={1.5} />
+          <span>Sign out</span>
         </button>
       </div>
     </aside>

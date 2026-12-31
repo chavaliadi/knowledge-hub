@@ -46,17 +46,17 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-brand-dark">
+      <div className="flex h-screen items-center justify-center bg-canvas">
         <div className="text-center">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-brand-accent border-t-transparent mx-auto"></div>
-          <p className="mt-4 text-brand-textMuted font-medium">Initializing KnowledgeHub...</p>
+          <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-line-strong border-t-accent-text" />
+          <p className="mt-3 text-sm text-ink-muted">Loading...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-brand-dark text-brand-textMain">
+    <div className="min-h-screen bg-canvas text-ink">
       {user ? (
         <Dashboard user={user} onLogout={handleLogout} />
       ) : (

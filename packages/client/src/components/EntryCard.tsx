@@ -41,162 +41,161 @@ export default function EntryCard({
       setImageUrl(null);
     }
   }, [entry.attachments]);
-  
-  // Icon and border configuration based on type
+
   const typeConfig = {
     note: {
-      icon: <FileText size={16} className="text-entry-note" />,
-      borderColor: 'border-l-4 border-l-entry-note',
-      bgTag: 'bg-entry-note/5 text-entry-note',
-      label: 'Note'
+      icon: <FileText size={14} strokeWidth={1.5} className="text-entry-note" />,
+      label: 'Note',
+      accentClass: 'text-entry-note',
     },
     bookmark: {
-      icon: <Bookmark size={16} className="text-entry-bookmark" />,
-      borderColor: 'border-l-4 border-l-entry-bookmark',
-      bgTag: 'bg-entry-bookmark/5 text-entry-bookmark',
-      label: 'Bookmark'
+      icon: <Bookmark size={14} strokeWidth={1.5} className="text-entry-bookmark" />,
+      label: 'Bookmark',
+      accentClass: 'text-entry-bookmark',
     },
     snippet: {
-      icon: <Code size={16} className="text-entry-snippet" />,
-      borderColor: 'border-l-4 border-l-entry-snippet',
-      bgTag: 'bg-entry-snippet/5 text-entry-snippet',
-      label: 'Snippet'
+      icon: <Code size={14} strokeWidth={1.5} className="text-entry-snippet" />,
+      label: 'Snippet',
+      accentClass: 'text-entry-snippet',
     },
     idea: {
-      icon: <Lightbulb size={16} className="text-entry-idea" />,
-      borderColor: 'border-l-4 border-l-entry-idea',
-      bgTag: 'bg-entry-idea/5 text-entry-idea',
-      label: 'Project Idea'
+      icon: <Lightbulb size={14} strokeWidth={1.5} className="text-entry-idea" />,
+      label: 'Idea',
+      accentClass: 'text-entry-idea',
     },
     resource: {
-      icon: <Globe size={16} className="text-entry-resource" />,
-      borderColor: 'border-l-4 border-l-entry-resource',
-      bgTag: 'bg-entry-resource/5 text-entry-resource',
-      label: 'Resource'
+      icon: <Globe size={14} strokeWidth={1.5} className="text-entry-resource" />,
+      label: 'Resource',
+      accentClass: 'text-entry-resource',
     }
   };
 
-  const { icon, borderColor, label } = typeConfig[entry.type];
+  const { icon, label, accentClass } = typeConfig[entry.type];
 
-  // Helper to format date nicely
   const formatDate = (isoString: string) => {
     const d = new Date(isoString);
     return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
   return (
-    <div
-      className={`glass-card p-5 flex flex-col justify-between entry-card-transition ${borderColor} relative overflow-hidden group cursor-pointer
-        ${entry.is_pinned ? 'border-r border-t border-brand-accent/30 shadow-md shadow-brand-accent/5' : ''}
-      `}
+    <article
+      className={`panel relative flex cursor-pointer flex-col justify-between overflow-hidden p-5 transition-colors duration-150 ease-ui hover:border-line-strong group ${
+        entry.is_pinned ? 'border-accent/40' : ''
+      }`}
       onClick={() => onViewDetail(entry)}
     >
-      {/* Top Header Row */}
-      <div className="flex items-start justify-between mb-3">
+      <div className="mb-3 flex items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5">
+          <div className={`inline-flex items-center gap-1.5 font-mono text-xs ${accentClass}`}>
             {icon}
-            <span className="text-[10px] font-bold tracking-wider uppercase text-brand-textMuted/70">{label}</span>
+            <span className="text-ink-secondary">{label}</span>
           </div>
-          
-          {/* Collection tag if set */}
+
           {entry.collection_name && (
-            <div className="flex items-center gap-1 bg-brand-border/30 px-1.5 py-0.5 rounded-md text-[9px] font-bold text-brand-textMuted uppercase tracking-wider">
-              <Folder size={10} className="text-brand-textMuted/80" />
-              <span className="truncate max-w-[80px]">{entry.collection_name}</span>
+            <div className="inline-flex items-center gap-1 rounded border border-line bg-raised/70 px-1.5 py-0.5 text-xs text-ink-muted">
+              <Folder size={12} strokeWidth={1.5} />
+              <span className="max-w-[96px] truncate">{entry.collection_name}</span>
             </div>
           )}
 
-          {/* Attachments badge if present */}
           {entry.attachments && entry.attachments.length > 0 && (
-            <div className="flex items-center gap-1 bg-brand-border/30 px-1.5 py-0.5 rounded-md text-[9px] font-bold text-brand-textMuted uppercase tracking-wider" title={`${entry.attachments.length} file attachments`}>
-              <Paperclip size={10} className="text-brand-textMuted/80" />
+            <div
+              className="inline-flex items-center gap-1 rounded border border-line bg-raised/70 px-1.5 py-0.5 font-mono text-xs tabular-nums text-ink-muted"
+              title={`${entry.attachments.length} file attachments`}
+            >
+              <Paperclip size={12} strokeWidth={1.5} />
               <span>{entry.attachments.length}</span>
             </div>
           )}
 
-          {/* Similarity score match badge */}
           {entry.similarity !== undefined && entry.similarity !== null && (
-            <div className="flex items-center gap-1 bg-purple-500/20 border border-purple-500/40 px-1.5 py-0.5 rounded-md text-[9px] font-bold text-purple-400 uppercase tracking-wider shadow-sm shadow-purple-500/5 select-none" title="AI Search Similarity Score">
-              <span>{Math.round(entry.similarity * 100)}% Match</span>
+            <div
+              className="inline-flex items-center rounded border border-accent/40 bg-accent-soft px-1.5 py-0.5 font-mono text-xs tabular-nums text-accent-text select-none"
+              title="Semantic search similarity"
+            >
+              <span>{Math.round(entry.similarity * 100)}% match</span>
             </div>
           )}
         </div>
-        
-        <div className="flex items-center gap-1">
-          {/* Pin button */}
+
+        <div className="flex shrink-0 items-center gap-0.5">
           {onTogglePin && (
             <button
+              type="button"
               onClick={(e) => { e.stopPropagation(); onTogglePin(entry.id); }}
-              className="p-1.5 rounded-lg hover:bg-brand-border/40 text-brand-textMuted hover:text-indigo-400 transition-colors"
+              aria-label={entry.is_pinned ? 'Unpin entry' : 'Pin entry'}
               title={entry.is_pinned ? 'Unpin from top' : 'Pin to top'}
+              className="flex h-8 w-8 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 ease-ui hover:bg-raised hover:text-ink"
             >
               <Pin
                 size={14}
-                className={entry.is_pinned ? 'text-indigo-400 fill-indigo-400/20 rotate-45' : 'opacity-40 group-hover:opacity-100'}
+                strokeWidth={1.5}
+                className={entry.is_pinned ? 'rotate-45 text-accent-text' : ''}
               />
             </button>
           )}
-          
-          {/* Favorite button */}
+
           <button
+            type="button"
             onClick={(e) => { e.stopPropagation(); onToggleFavorite(entry.id); }}
-            className="p-1.5 rounded-lg hover:bg-brand-border/40 text-brand-textMuted hover:text-amber-400 transition-colors"
-            title={entry.is_favorite ? 'Remove from favorites' : 'Mark as favorite'}
+            aria-label={entry.is_favorite ? 'Remove from favorites' : 'Add to favorites'}
+            title={entry.is_favorite ? 'Remove from favorites' : 'Add to favorites'}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 ease-ui hover:bg-raised hover:text-accent-text"
           >
             <Star
               size={14}
-              className={entry.is_favorite ? 'text-amber-400 fill-amber-400/20' : ''}
+              strokeWidth={1.5}
+              className={entry.is_favorite ? 'fill-accent-text/20 text-accent-text' : ''}
             />
           </button>
-          {/* Edit button */}
+
           <button
+            type="button"
             onClick={(e) => { e.stopPropagation(); onEdit(entry); }}
-            className="p-1.5 rounded-lg hover:bg-brand-border/40 text-brand-textMuted hover:text-brand-textMain transition-colors"
+            aria-label="Edit entry"
             title="Edit entry"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 ease-ui hover:bg-raised hover:text-ink"
           >
-            <Edit size={13} />
+            <Edit size={14} strokeWidth={1.5} />
           </button>
-          {/* Delete button */}
+
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               if (confirm('Are you sure you want to delete this entry?')) {
                 onDelete(entry.id);
               }
             }}
-            className="p-1.5 rounded-lg hover:bg-brand-border/40 text-brand-textMuted hover:text-red-400 transition-colors"
+            aria-label="Delete entry"
             title="Delete entry"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 ease-ui hover:bg-danger-soft hover:text-danger"
           >
-            <Trash2 size={13} />
+            <Trash2 size={14} strokeWidth={1.5} />
           </button>
         </div>
       </div>
 
-      {/* Thumbnail Image */}
       {imageUrl && (
-        <div className="w-full aspect-video rounded-xl overflow-hidden border border-brand-border/40 mb-3 bg-brand-card/30">
-          <img src={imageUrl} alt="Attachment thumbnail" className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" />
+        <div className="mb-3 aspect-video w-full overflow-hidden rounded-lg border border-line bg-code">
+          <img src={imageUrl} alt="Attachment thumbnail" className="h-full w-full object-cover" />
         </div>
       )}
 
-      {/* Title */}
-      <h3 className="text-base font-bold text-brand-textMain leading-snug tracking-tight mb-2 pr-4 group-hover:text-brand-accentLight transition-colors flex items-center gap-1.5">
+      <h3 className="mb-2 pr-2 text-base font-medium leading-snug tracking-tight text-ink transition-colors duration-150 ease-ui group-hover:text-accent-text">
         {entry.title}
       </h3>
 
-      {/* AI Summary if present */}
       {entry.summary && (
-        <div className="mb-3 px-3 py-2 bg-indigo-500/5 rounded-xl border border-indigo-500/10 text-xs italic text-brand-textMuted/90 flex gap-1.5 items-start">
-          <Sparkles size={11} className="text-brand-accentLight shrink-0 mt-0.5" />
+        <div className="mb-3 flex items-start gap-2 rounded-lg border border-line bg-code/70 px-3 py-2 text-xs leading-relaxed text-ink-secondary">
+          <Sparkles size={14} strokeWidth={1.5} className="mt-0.5 shrink-0 text-accent-text" />
           <span>{entry.summary}</span>
         </div>
       )}
 
-      {/* Content Rendering based on type */}
-      <div className="flex-1 text-sm text-brand-textMuted mb-4 leading-relaxed font-medium">
+      <div className="mb-4 flex-1 text-sm leading-relaxed text-ink-secondary">
         {entry.type === 'snippet' && entry.content ? (
-          <pre className="p-3 bg-brand-dark/60 rounded-lg text-xs font-mono text-brand-textMain border border-brand-border/40 overflow-x-auto whitespace-pre">
+          <pre className="overflow-x-auto whitespace-pre rounded-lg border border-line bg-code p-3 font-mono text-xs leading-relaxed text-ink">
             <code>{entry.content}</code>
           </pre>
         ) : entry.type === 'bookmark' && entry.url ? (
@@ -204,20 +203,21 @@ export default function EntryCard({
             <p className="line-clamp-2">{entry.content}</p>
             {(() => {
               const validHref = safeUrl(entry.url);
-              const label = entry.url.replace(/^https?:\/\/(www\.)?/, '');
+              const urlLabel = entry.url.replace(/^https?:\/\/(www\.)?/, '');
               return validHref ? (
                 <a
                   href={validHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs text-brand-accentLight hover:underline font-semibold w-fit mt-1"
+                  onClick={(e) => e.stopPropagation()}
+                  className="mt-1 inline-flex w-fit items-center gap-1.5 text-xs font-medium text-accent-text hover:underline"
                 >
-                  <span>{label}</span>
-                  <ExternalLink size={12} />
+                  <span className="truncate">{urlLabel}</span>
+                  <ExternalLink size={12} strokeWidth={1.5} className="shrink-0" />
                 </a>
               ) : (
-                <span className="inline-flex items-center gap-1.5 text-xs text-brand-textMuted font-semibold w-fit mt-1">
-                  {label}
+                <span className="mt-1 inline-flex w-fit items-center gap-1.5 text-xs text-ink-muted">
+                  {urlLabel}
                 </span>
               );
             })()}
@@ -227,9 +227,7 @@ export default function EntryCard({
         )}
       </div>
 
-      {/* Footer Info (Tags & Date) */}
-      <div className="flex flex-col gap-3 pt-3 border-t border-brand-border/20">
-        {/* Tags */}
+      <div className="flex flex-col gap-3 border-t border-line pt-3">
         {((entry.tags && entry.tags.length > 0) || (entry.ai_tags && entry.ai_tags.length > 0)) && (
           <div className="flex flex-wrap gap-1.5">
             {entry.tags.map((tag) => (
@@ -247,23 +245,23 @@ export default function EntryCard({
                   e.stopPropagation();
                   onTagClick?.(aiTag);
                 }}
-                className="inline-flex items-center gap-1 bg-purple-500/10 border border-purple-500/25 px-2 py-0.5 rounded-full text-[10px] font-semibold text-purple-400 select-none hover:bg-purple-500/20"
-                title="AI Suggested Tag"
+                className="inline-flex cursor-pointer items-center gap-1 rounded border border-dashed border-line-strong bg-transparent px-2 py-0.5 font-mono text-xs text-ink-secondary transition-colors duration-150 ease-ui hover:border-accent/50 hover:text-accent-text select-none"
+                title="AI-suggested tag"
               >
-                <Sparkles size={8} />
+                <Sparkles size={12} strokeWidth={1.5} className="text-accent-text" />
                 <span>{aiTag}</span>
               </span>
             ))}
           </div>
         )}
-        {/* Date info */}
-        <div className="text-[10px] text-brand-textMuted/60 font-semibold flex items-center justify-between">
-          <span>Created {formatDate(entry.created_at)}</span>
+
+        <div className="flex items-center justify-between font-mono text-xs tabular-nums text-ink-muted">
+          <span>{formatDate(entry.created_at)}</span>
           {entry.updated_at !== entry.created_at && (
-            <span>Updated {formatDate(entry.updated_at)}</span>
+            <span>Edited {formatDate(entry.updated_at)}</span>
           )}
         </div>
       </div>
-    </div>
+    </article>
   );
 }

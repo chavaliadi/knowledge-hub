@@ -10,7 +10,7 @@ import EntryDetail from '../components/EntryDetail';
 import ChatPanel from '../components/ChatPanel';
 import IntelligenceDashboard from './IntelligenceDashboard';
 import GraphView from './GraphView';
-import { Plus, X, Sparkles, Filter, ArrowUpDown, Menu, Network } from 'lucide-react';
+import { Plus, X, BookOpen, Filter, ArrowUpDown, Menu, Network, Check } from 'lucide-react';
 
 type SortOrder = 'newest' | 'oldest' | 'az' | 'za';
 
@@ -228,21 +228,19 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
   const activeSortLabel = SORT_OPTIONS.find((o) => o.value === sortOrder)?.label ?? 'Sort';
 
   return (
-    <div className="flex h-screen overflow-hidden bg-brand-dark">
+    <div className="flex h-screen overflow-hidden bg-canvas">
 
-      {/* ── Mobile sidebar overlay backdrop ── */}
       {isSidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm md:hidden"
+          className="fixed inset-0 z-30 bg-black/60 md:hidden"
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
 
-      {/* ── Sidebar ── */}
       <div
         className={`
           fixed inset-y-0 left-0 z-40 w-72 md:static md:w-64 md:flex md:flex-col
-          transition-transform duration-300 ease-in-out
+          transition-transform duration-200 ease-ui
           ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
         `}
       >
@@ -265,39 +263,41 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
         />
       </div>
 
-      <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+      <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         {activeFilter === 'intelligence' ? (
-          <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-            {/* Mobile header only for sidebar toggle */}
-            <div className="md:hidden p-4 border-b border-brand-border/40 flex items-center gap-3 bg-brand-dark/20 shrink-0">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="flex h-16 shrink-0 items-center gap-3 border-b border-line bg-sidebar px-4 md:hidden">
               <button
-                className="p-2 rounded-xl border border-brand-border/40 text-brand-textMuted hover:text-brand-textMain hover:bg-brand-card transition-all"
+                type="button"
+                aria-label="Open menu"
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-line text-ink-secondary transition-colors duration-150 ease-ui hover:bg-raised hover:text-ink"
                 onClick={() => setIsSidebarOpen(true)}
               >
-                <Menu size={18} />
+                <Menu size={16} strokeWidth={1.5} />
               </button>
-              <h2 className="text-sm font-bold text-brand-textMain">AI Intelligence</h2>
+              <h2 className="text-sm font-medium text-ink">Intelligence</h2>
             </div>
             <div className="flex-1 overflow-y-auto">
               <IntelligenceDashboard />
             </div>
           </div>
         ) : activeFilter === 'graph' ? (
-          <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-            {/* Mobile header only for sidebar toggle */}
-            <div className="md:hidden p-4 border-b border-brand-border/40 flex items-center gap-3 bg-brand-dark/20 shrink-0">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="flex h-16 shrink-0 items-center gap-3 border-b border-line bg-sidebar px-4 md:hidden">
               <button
-                className="p-2 rounded-xl border border-brand-border/40 text-brand-textMuted hover:text-brand-textMain hover:bg-brand-card transition-all"
+                type="button"
+                aria-label="Open menu"
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-line text-ink-secondary transition-colors duration-150 ease-ui hover:bg-raised hover:text-ink"
                 onClick={() => setIsSidebarOpen(true)}
               >
-                <Menu size={18} />
+                <Menu size={16} strokeWidth={1.5} />
               </button>
-              <h2 className="text-sm font-bold text-brand-textMain flex items-center gap-1.5">
-                <Network size={14} className="text-brand-accentLight" />
-                <span>Knowledge Concept Graph</span>
+              <h2 className="flex items-center gap-2 text-sm font-medium text-ink">
+                <Network size={16} strokeWidth={1.5} className="text-accent-text" />
+                <span>Concept graph</span>
               </h2>
             </div>
-            <div className="flex-1 min-h-0 overflow-hidden">
+            <div className="min-h-0 flex-1 overflow-hidden">
               <GraphView onViewEntry={(id) => {
                 const entry = allRawEntries.find((e) => e.id === id);
                 if (entry) {
@@ -308,50 +308,53 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
           </div>
         ) : (
           <>
-            {/* Top header */}
-            <header className="p-4 md:p-6 border-b border-brand-border/40 flex items-center justify-between gap-3 bg-brand-dark/20 shrink-0">
-              {/* Hamburger (mobile only) */}
+            <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-canvas px-4 md:px-6">
               <button
-                className="md:hidden p-2 rounded-xl border border-brand-border/40 text-brand-textMuted hover:text-brand-textMain hover:bg-brand-card transition-all shrink-0"
+                type="button"
+                aria-label="Open menu"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line text-ink-secondary transition-colors duration-150 ease-ui hover:bg-raised hover:text-ink md:hidden"
                 onClick={() => setIsSidebarOpen(true)}
               >
-                <Menu size={18} />
+                <Menu size={16} strokeWidth={1.5} />
               </button>
 
-              <div className="flex-1 max-w-lg">
-                <SearchBar 
-                  value={searchQuery} 
-                  onChange={setSearchQuery} 
-                  aiSearch={aiSearch} 
-                  onAiToggle={setAiSearch} 
+              <div className="max-w-lg flex-1">
+                <SearchBar
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  aiSearch={aiSearch}
+                  onAiToggle={setAiSearch}
                 />
               </div>
 
-              {/* Sort control */}
               <div className="relative">
                 <button
+                  type="button"
                   onClick={() => setShowSortMenu((v) => !v)}
-                  className="hidden sm:flex items-center gap-1.5 px-3 py-2.5 bg-brand-card border border-brand-border/50 hover:border-brand-border text-sm font-semibold rounded-xl text-brand-textMuted hover:text-brand-textMain transition-all shrink-0 select-none"
+                  aria-label="Sort entries"
+                  aria-expanded={showSortMenu}
+                  className="btn-secondary hidden min-h-[40px] shrink-0 sm:inline-flex"
                 >
-                  <ArrowUpDown size={14} />
+                  <ArrowUpDown size={16} strokeWidth={1.5} />
                   <span className="hidden md:inline">{activeSortLabel}</span>
                 </button>
                 {showSortMenu && (
                   <>
                     <div className="fixed inset-0 z-10" onClick={() => setShowSortMenu(false)} />
-                    <div className="absolute right-0 top-full mt-2 z-20 glass-card border border-brand-border/60 rounded-xl shadow-xl overflow-hidden w-36 py-1">
+                    <div className="absolute right-0 top-full z-20 mt-2 w-40 overflow-hidden rounded-xl border border-line-strong bg-surface py-1 shadow-float">
                       {SORT_OPTIONS.map((opt) => (
                         <button
                           key={opt.value}
+                          type="button"
                           onClick={() => { setSortOrder(opt.value); setShowSortMenu(false); }}
-                          className={`w-full text-left px-4 py-2 text-sm font-medium transition-colors ${
+                          className={`flex w-full items-center justify-between px-3 py-2 text-left text-sm transition-colors duration-150 ease-ui ${
                             sortOrder === opt.value
-                              ? 'text-brand-accentLight bg-brand-accent/10'
-                              : 'text-brand-textMuted hover:text-brand-textMain hover:bg-brand-card/60'
+                              ? 'bg-raised text-ink font-medium'
+                              : 'text-ink-secondary hover:bg-raised/60 hover:text-ink'
                           }`}
                         >
-                          {opt.value === sortOrder && <span className="mr-1.5 text-brand-accentLight">✓</span>}
-                          {opt.label}
+                          <span>{opt.label}</span>
+                          {sortOrder === opt.value && <Check size={14} strokeWidth={1.5} className="text-accent-text" />}
                         </button>
                       ))}
                     </div>
@@ -359,33 +362,38 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
                 )}
               </div>
 
-              {/* Save button */}
               <button
+                type="button"
                 onClick={() => { setEditingEntry(null); setIsFormOpen(true); }}
-                className="flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold rounded-xl text-white shadow-lg shadow-indigo-600/10 hover:shadow-indigo-600/20 active:scale-[0.99] transition-all shrink-0 select-none"
+                className="btn-primary min-h-[40px] shrink-0"
               >
-                <Plus size={16} />
-                <span className="hidden sm:inline">Save Knowledge</span>
-                <span className="sm:hidden">Save</span>
+                <Plus size={16} strokeWidth={1.5} />
+                <span className="hidden sm:inline">New entry</span>
+                <span className="sm:hidden">New</span>
               </button>
             </header>
 
-            {/* Dynamic Entry Dashboard Grid */}
-            <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-5">
+            <div className="flex-1 space-y-6 overflow-y-auto p-4 md:p-6">
 
-              {/* Section title & Category filters */}
               <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-bold tracking-tight text-brand-textMain">
-                    {activeFilter === 'favorites' ? 'Favorite Saves' : activeTag ? `Tagged: #${activeTag}` : activeCollectionId ? `Collection: ${collections.find((c) => c.id === activeCollectionId)?.name || ''}` : 'My Knowledge Base'}
+                <div className="flex items-center justify-between gap-4">
+                  <h2 className="text-xl font-medium tracking-tight text-ink">
+                    {activeFilter === 'favorites'
+                      ? 'Favorites'
+                      : activeTag
+                        ? `#${activeTag}`
+                        : activeCollectionId
+                          ? collections.find((c) => c.id === activeCollectionId)?.name || 'Collection'
+                          : 'All entries'}
                   </h2>
                   {(selectedType !== 'all' || searchQuery || activeTag || activeFilter !== 'all' || activeCollectionId || aiSearch) && (
                     <button
+                      type="button"
                       onClick={clearAllFilters}
-                      className="flex items-center gap-1 text-xs font-bold text-brand-accentLight hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-accent-text hover:underline"
                     >
-                      <X size={12} />
-                      <span>Reset Filters</span>
+                      <X size={14} strokeWidth={1.5} />
+                      <span>Clear filters</span>
                     </button>
                   )}
                 </div>
@@ -393,69 +401,68 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
                 <TypeFilter selectedType={selectedType} onSelectType={setSelectedType} counts={counts} />
               </div>
 
-              {/* Active filter chips */}
               {(activeTag || selectedType !== 'all' || activeFilter === 'favorites' || activeCollectionId || (aiSearch && searchQuery)) && (
-                <div className="flex flex-wrap items-center gap-1.5 bg-brand-card/20 p-2.5 rounded-xl border border-brand-border/20 text-xs">
-                  <span className="text-brand-textMuted font-bold mr-1 flex items-center gap-1">
-                    <Filter size={11} />
-                    <span>Active Filters:</span>
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface/60 px-3 py-2 text-xs">
+                  <span className="flex items-center gap-1.5 text-ink-muted">
+                    <Filter size={14} strokeWidth={1.5} />
+                    <span>Filters</span>
                   </span>
                   {activeFilter === 'favorites' && (
-                    <span className="bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded-md font-semibold border border-amber-500/20">
+                    <span className="rounded border border-line bg-raised px-2 py-0.5 text-ink-secondary">
                       Favorites
                     </span>
                   )}
                   {selectedType !== 'all' && (
-                    <span className="bg-indigo-500/10 text-indigo-400 px-2 py-0.5 rounded-md font-semibold border border-indigo-500/20 capitalize">
+                    <span className="rounded border border-line bg-raised px-2 py-0.5 capitalize text-ink-secondary">
                       Type: {selectedType}
                     </span>
                   )}
                   {activeTag && (
-                    <span className="bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded-md font-semibold border border-emerald-500/20">
-                      Tag: #{activeTag}
+                    <span className="rounded border border-line bg-raised px-2 py-0.5 font-mono text-ink-secondary">
+                      #{activeTag}
                     </span>
                   )}
                   {activeCollectionId && (
-                    <span className="bg-indigo-500/10 text-indigo-400 px-2 py-0.5 rounded-md font-semibold border border-indigo-500/20">
+                    <span className="rounded border border-line bg-raised px-2 py-0.5 text-ink-secondary">
                       Collection: {collections.find((c) => c.id === activeCollectionId)?.name || 'Folder'}
                     </span>
                   )}
                   {aiSearch && searchQuery && (
-                    <span className="bg-purple-500/10 text-purple-400 px-2 py-0.5 rounded-md font-semibold border border-purple-500/20">
-                      AI Mode: "{searchQuery}"
+                    <span className="rounded border border-accent/40 bg-accent-soft px-2 py-0.5 text-accent-text">
+                      Semantic: &ldquo;{searchQuery}&rdquo;
                     </span>
                   )}
                 </div>
               )}
 
-              {/* Loading / Empty / Grid */}
               {loading ? (
-                <div className="flex flex-col items-center justify-center py-20 text-brand-textMuted">
-                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent mb-3" />
-                  <p className="text-xs font-medium">Querying knowledge base...</p>
+                <div className="flex flex-col items-center justify-center py-20 text-ink-muted">
+                  <div className="mb-3 h-6 w-6 animate-spin rounded-full border-2 border-line-strong border-t-accent-text" />
+                  <p className="text-sm">Loading entries...</p>
                 </div>
               ) : entries.length === 0 ? (
-                <div className="flex flex-col items-center justify-center text-center py-16 px-4 bg-brand-card/10 border border-brand-border/30 rounded-2xl max-w-xl mx-auto shadow-inner animate-in fade-in duration-300">
-                  <div className="p-4 bg-brand-card rounded-2xl border border-brand-border shadow-md text-brand-textMuted mb-4">
-                    <Sparkles size={28} className="glow-text text-brand-accentLight" />
+                <div className="mx-auto flex max-w-md flex-col items-center justify-center rounded-xl border border-line bg-surface px-6 py-16 text-center">
+                  <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-raised text-ink-muted">
+                    <BookOpen size={20} strokeWidth={1.5} />
                   </div>
-                  <h3 className="text-base font-bold text-brand-textMain mb-1.5">No matching saves found</h3>
-                  <p className="text-sm text-brand-textMuted max-w-xs leading-relaxed font-medium mb-5">
+                  <h3 className="mb-1.5 text-base font-medium text-ink">No entries found</h3>
+                  <p className="mb-6 text-sm leading-relaxed text-ink-secondary">
                     {searchQuery
-                      ? `No entries match "${searchQuery}". Try revising your search phrase.`
-                      : 'Your personal knowledge vault is empty. Click "Save Knowledge" to add notes, bookmarks, snippets, or resources!'}
+                      ? `No entries match "${searchQuery}". Try a different search or clear your filters.`
+                      : 'Add a note, bookmark, snippet, idea, or resource to start building your library.'}
                   </p>
                   {!searchQuery && (
                     <button
+                      type="button"
                       onClick={() => { setEditingEntry(null); setIsFormOpen(true); }}
-                      className="px-4 py-2 bg-brand-accent hover:bg-brand-accentLight text-xs text-white font-bold rounded-xl shadow-md transition-all select-none"
+                      className="btn-primary min-h-[40px]"
                     >
-                      Create First Entry
+                      New entry
                     </button>
                   )}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   {entries.map((entry) => (
                     <EntryCard
                       key={entry.id}

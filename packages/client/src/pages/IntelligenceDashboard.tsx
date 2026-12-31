@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '../lib/api';
-import { Brain, Sparkles, Loader2, RefreshCw, HelpCircle, Award, Compass, Layout } from 'lucide-react';
+import { AlertCircle, Sparkles, Loader2, RefreshCw, HelpCircle, Award, Compass, Layout } from 'lucide-react';
 import type { IntelligenceReport } from '../lib/types';
 
 export default function IntelligenceDashboard() {
@@ -38,10 +38,10 @@ export default function IntelligenceDashboard() {
   }, []);
 
   const getScoreBand = (score: number) => {
-    if (score < 30) return { label: 'Novice', color: 'text-rose-400 border-rose-500/20 bg-rose-500/5', barColor: 'bg-rose-500' };
-    if (score < 60) return { label: 'Competent', color: 'text-amber-400 border-amber-500/20 bg-amber-500/5', barColor: 'bg-amber-500' };
-    if (score < 85) return { label: 'Advanced', color: 'text-indigo-400 border-indigo-500/20 bg-indigo-500/5', barColor: 'bg-indigo-500' };
-    return { label: 'Expert', color: 'text-emerald-400 border-emerald-500/20 bg-emerald-500/5', barColor: 'bg-emerald-500' };
+    if (score < 30) return { label: 'Novice', color: 'text-danger border-danger/30 bg-danger-soft' };
+    if (score < 60) return { label: 'Competent', color: 'text-accent-text border-accent/30 bg-accent-soft' };
+    if (score < 85) return { label: 'Advanced', color: 'text-entry-note border-entry-note/30 bg-code' };
+    return { label: 'Expert', color: 'text-success border-success/30 bg-success-soft' };
   };
 
   const formatCacheTime = (isoString: string) => {
@@ -49,23 +49,23 @@ export default function IntelligenceDashboard() {
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffMins = Math.floor(diffMs / 60000);
-    
+
     if (diffMins < 1) return 'just now';
     if (diffMins < 60) return `${diffMins}m ago`;
-    
+
     const diffHours = Math.floor(diffMins / 60);
     if (diffHours < 24) return `${diffHours}h ago`;
-    
+
     return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   };
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center py-32 text-brand-textMuted select-none">
-        <Loader2 size={32} className="animate-spin text-purple-500 mb-4" />
-        <h3 className="text-sm font-bold text-brand-textMain">Analyzing Knowledge Base</h3>
-        <p className="text-xs text-brand-textMuted/70 mt-1 max-w-xs text-center leading-relaxed">
-          Evaluating file characters, tags density, recency logs, and domain spread matrix...
+      <div className="flex flex-col items-center justify-center py-32 text-ink-muted select-none">
+        <Loader2 size={24} strokeWidth={1.5} className="mb-3 animate-spin text-accent-text" />
+        <h3 className="text-sm font-medium text-ink">Analyzing library</h3>
+        <p className="mt-1 max-w-xs text-center text-xs leading-relaxed text-ink-muted">
+          Reviewing entry depth, tag density, recency, and domain coverage.
         </p>
       </div>
     );
@@ -73,23 +73,28 @@ export default function IntelligenceDashboard() {
 
   if (error) {
     return (
-      <div className="p-6 md:p-8 max-w-xl mx-auto text-center select-none">
-        <div className="p-4 bg-rose-500/10 border border-rose-500/20 rounded-2xl text-rose-400 mb-6 flex justify-center w-fit mx-auto shadow-md">
-          <Brain size={28} className="animate-pulse" />
+      <div className="mx-auto max-w-xl p-6 text-center md:p-8">
+        <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-lg border border-danger/30 bg-danger-soft text-danger">
+          <AlertCircle size={20} strokeWidth={1.5} />
         </div>
-        <h3 className="text-base font-bold text-brand-textMain mb-2">Failed to load analytics</h3>
-        <p className="text-sm text-brand-textMuted leading-relaxed mb-6">
+        <h3 className="mb-2 text-base font-medium text-ink">Failed to load analytics</h3>
+        <p className="mb-6 text-sm leading-relaxed text-ink-secondary">
           {error.includes('migrations') ? (
             <>
-              Database migrations are missing. Please run <code className="px-1.5 py-0.5 rounded bg-brand-dark font-mono text-xs border border-brand-border text-brand-textMain">schema_v6.sql</code> in the Supabase SQL editor to create the necessary tables.
+              Database migrations are missing. Run{' '}
+              <code className="rounded border border-line bg-code px-1.5 py-0.5 font-mono text-xs text-ink">
+                schema_v6.sql
+              </code>{' '}
+              in the Supabase SQL editor to create the required tables.
             </>
           ) : error}
         </p>
         <button
+          type="button"
           onClick={() => fetchReport(false)}
-          className="px-4 py-2 bg-brand-accent hover:bg-brand-accentLight text-xs text-white font-bold rounded-xl shadow-md transition-all"
+          className="btn-primary min-h-[40px]"
         >
-          Try Again
+          Try again
         </button>
       </div>
     );
@@ -103,113 +108,106 @@ export default function IntelligenceDashboard() {
     : [];
 
   return (
-    <div className="p-4 md:p-8 space-y-6 max-w-5xl mx-auto select-none animate-in fade-in duration-300">
-      
-      {/* Dashboard Top Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-brand-border/20 pb-5">
+    <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-8">
+      <div className="flex flex-col items-start justify-between gap-4 border-b border-line pb-5 sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-xl font-bold text-brand-textMain tracking-tight">Knowledge Intelligence</h2>
-          <p className="text-xs text-brand-textMuted mt-0.5">AI-assisted analysis of your developer knowledge profile.</p>
+          <h2 className="text-xl font-medium tracking-tight text-ink">Intelligence</h2>
+          <p className="mt-1 text-sm text-ink-secondary">
+            Summary of coverage, depth, and study recency across your library.
+          </p>
         </div>
-        
+
         <div className="flex items-center gap-3 self-end sm:self-auto">
-          <span className="text-[10px] font-bold text-brand-textMuted/65 uppercase tracking-wider">
-            Cached {formatCacheTime(report.generated_at)}
+          <span className="font-mono text-xs tabular-nums text-ink-muted">
+            Updated {formatCacheTime(report.generated_at)}
           </span>
           <button
+            type="button"
             onClick={() => fetchReport(true)}
             disabled={refreshing}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-card hover:bg-brand-card/70 border border-brand-border/60 rounded-xl text-xs font-semibold text-brand-textMain hover:text-brand-accentLight select-none transition-all disabled:opacity-50"
+            className="btn-secondary min-h-[36px] text-xs"
           >
-            <RefreshCw size={12} className={refreshing ? 'animate-spin' : ''} />
-            <span>Refresh Analysis</span>
+            <RefreshCw size={14} strokeWidth={1.5} className={refreshing ? 'animate-spin' : ''} />
+            <span>Refresh</span>
           </button>
         </div>
       </div>
 
-      {/* Grid Stats Block */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        
-        {/* Gauge Widget */}
-        <div className="glass-card p-6 flex flex-col items-center justify-center text-center relative border-brand-border/40 min-h-[220px]">
-          <div className="absolute top-4 right-4 relative">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+        <div className="panel relative flex min-h-[220px] flex-col items-center justify-center p-6 text-center">
+          <div className="absolute right-4 top-4">
             <button
+              type="button"
+              aria-label="How the score is calculated"
               onMouseEnter={() => setShowTooltip(true)}
               onMouseLeave={() => setShowTooltip(false)}
               onClick={() => setShowTooltip(!showTooltip)}
-              className="p-1 rounded-full text-brand-textMuted/50 hover:text-brand-textMain transition-colors"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted transition-colors duration-150 ease-ui hover:bg-raised hover:text-ink"
             >
-              <HelpCircle size={15} />
+              <HelpCircle size={16} strokeWidth={1.5} />
             </button>
             {showTooltip && (
-              <div className="absolute right-0 bottom-full mb-2 w-52 p-3 bg-brand-dark/95 border border-brand-border/80 rounded-xl text-[10px] text-brand-textMuted leading-normal z-30 shadow-xl animate-in fade-in slide-in-from-bottom-1 duration-150">
-                <span className="font-bold text-brand-textMain block mb-1">Knowledge Health Score Formula</span>
-                Calculated dynamically from:
-                <ul className="list-disc list-inside mt-1 space-y-0.5">
-                  <li>30% Domain Spread Coverage</li>
-                  <li>25% Note Length/Content Depth</li>
-                  <li>20% Tag Link Density per Entry</li>
-                  <li>25% Activity Recency (past 30 days)</li>
+              <div className="absolute bottom-full right-0 z-30 mb-2 w-56 rounded-lg border border-line-strong bg-surface p-3 text-left text-xs leading-relaxed text-ink-secondary shadow-float">
+                <span className="mb-1 block font-medium text-ink">Health score formula</span>
+                <ul className="list-inside list-disc space-y-0.5 text-ink-muted">
+                  <li>30% domain coverage</li>
+                  <li>25% note length and depth</li>
+                  <li>20% tag density per entry</li>
+                  <li>25% recency (past 30 days)</li>
                 </ul>
               </div>
             )}
           </div>
 
-          <div className="relative flex items-center justify-center w-28 h-28 rounded-full border-[6px] border-brand-border/25">
-            {/* Simple circle bar progress border fallback */}
-            <div className={`absolute inset-0 rounded-full border-[6px] border-transparent border-t-purple-500 rotate-45 opacity-20`} />
-            <div className="flex flex-col items-center">
-              <span className="text-3xl font-extrabold text-brand-textMain leading-none tracking-tight">{report.overall_score}</span>
-              <span className="text-[9px] uppercase font-bold text-brand-textMuted/55 tracking-wider mt-1">Health index</span>
-            </div>
+          <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full border border-line-strong bg-code">
+            <span className="font-mono text-3xl font-medium leading-none tabular-nums tracking-tight text-ink">
+              {report.overall_score}
+            </span>
+            <span className="mt-1.5 text-xs text-ink-muted">Health score</span>
           </div>
 
-          <div className={`mt-4 px-3 py-1 border rounded-full text-[10px] font-bold tracking-wide uppercase select-none ${band.color}`}>
-            Level: {band.label}
+          <div className={`mt-4 rounded border px-2.5 py-0.5 text-xs font-medium ${band.color}`}>
+            {band.label}
           </div>
         </div>
 
-        {/* Gemini Overall Insight */}
-        <div className="md:col-span-2 glass-card p-6 flex flex-col justify-between border-brand-border/40 min-h-[220px]">
+        <div className="panel flex min-h-[220px] flex-col justify-between p-6 md:col-span-2">
           <div className="space-y-3">
-            <div className="flex items-center gap-2 text-purple-400">
-              <Sparkles size={16} className="animate-pulse" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-brand-textMuted">AI Profile Insight</h3>
+            <div className="flex items-center gap-2">
+              <Sparkles size={16} strokeWidth={1.5} className="text-accent-text" />
+              <h3 className="text-xs font-medium text-ink-muted">AI insight</h3>
             </div>
-            
-            <p className="text-base font-semibold text-brand-textMain leading-relaxed italic pr-4">
-              "{report.insights}"
+
+            <p className="max-w-[65ch] text-base leading-relaxed text-ink">
+              {report.insights}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 text-[10px] text-brand-textMuted/50 font-bold border-t border-brand-border/20 pt-4 mt-4">
-            <Award size={12} />
-            <span>AI assessment based on character volumes, tags, and frequency distributions.</span>
+          <div className="mt-4 flex items-center gap-2 border-t border-line pt-4 text-xs text-ink-muted">
+            <Award size={14} strokeWidth={1.5} />
+            <span>Based on entry length, tag density, domain spread, and recent activity.</span>
           </div>
         </div>
       </div>
 
-      {/* Domain Breakdown & Suggestions */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        
-        {/* Domain Scores Bar */}
-        <div className="glass-card p-6 border-brand-border/40">
-          <div className="flex items-center gap-2 mb-5">
-            <Layout size={15} className="text-brand-accentLight" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-brand-textMuted">Domain Coverage Breakdown</h3>
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="panel p-6">
+          <div className="mb-5 flex items-center gap-2">
+            <Layout size={16} strokeWidth={1.5} className="text-ink-muted" />
+            <h3 className="text-xs font-medium text-ink-muted">Domain coverage</h3>
           </div>
-          
+
           <div className="space-y-4">
             {Object.entries(report.domain_scores).map(([domain, pct]) => (
               <div key={domain} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-bold text-brand-textMain">
-                  <span>{domain}</span>
-                  <span className="text-brand-textMuted">{pct}%</span>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-medium text-ink">{domain}</span>
+                  <span className="font-mono text-xs tabular-nums text-ink-muted">{pct}%</span>
                 </div>
-                <div className="h-2 w-full rounded-full bg-brand-border/25 overflow-hidden">
-                  <div 
-                    className={`h-full rounded-full transition-all duration-500 ${band.barColor}`} 
-                    style={{ width: `${pct}%` }} 
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-raised">
+                  <div
+                    className="h-full rounded-full bg-accent transition-[width] duration-300 ease-ui"
+                    style={{ width: `${pct}%` }}
                   />
                 </div>
               </div>
@@ -217,42 +215,39 @@ export default function IntelligenceDashboard() {
           </div>
         </div>
 
-        {/* Suggested Next Topics */}
-        <div className="glass-card p-6 border-brand-border/40">
-          <div className="flex items-center gap-2 mb-5">
-            <Compass size={15} className="text-purple-400" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-brand-textMuted">AI Study Suggestions</h3>
+        <div className="panel p-6">
+          <div className="mb-5 flex items-center gap-2">
+            <Compass size={16} strokeWidth={1.5} className="text-ink-muted" />
+            <h3 className="text-xs font-medium text-ink-muted">Suggested topics</h3>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {validTopics.length === 0 ? (
-              <div className="text-xs text-brand-textMuted/75 italic p-3 text-center rounded-xl bg-brand-dark/30 border border-brand-border/30">
-                AI suggestions unavailable right now. Try Refresh Analysis.
+              <div className="rounded-lg border border-line bg-code p-4 text-center text-xs text-ink-muted">
+                Suggestions are unavailable right now. Try refreshing.
               </div>
             ) : (
               validTopics.map((topic, idx) => {
                 const isActive = activeTopicIndex === idx;
                 return (
-                  <div 
+                  <div
                     key={`${topic.name}-${idx}`}
-                    className="p-3.5 rounded-xl bg-brand-dark/40 border border-brand-border/40 hover:border-brand-accent/30 transition-all"
+                    className="rounded-lg border border-line bg-code p-3.5 transition-colors duration-150 ease-ui hover:border-line-strong"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-brand-textMain flex items-center gap-1.5">
-                        <span className="h-1.5 w-1.5 rounded-full bg-purple-500" />
-                        {topic.name}
-                      </span>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-sm font-medium text-ink">{topic.name}</span>
                       <button
                         type="button"
                         onClick={() => setActiveTopicIndex(isActive ? null : idx)}
-                        className="text-[10px] font-bold text-brand-accentLight hover:underline"
+                        aria-expanded={isActive}
+                        className="shrink-0 text-xs font-medium text-accent-text hover:underline"
                       >
-                        {isActive ? 'Hide rationale' : 'View rationale'}
+                        {isActive ? 'Hide rationale' : 'Rationale'}
                       </button>
                     </div>
-                    
+
                     {isActive && (
-                      <p className="text-xs text-brand-textMuted leading-relaxed mt-2.5 pt-2.5 border-t border-brand-border/20 animate-in fade-in slide-in-from-top-1 duration-150 font-medium">
+                      <p className="mt-2.5 border-t border-line pt-2.5 text-xs leading-relaxed text-ink-secondary">
                         {topic.rationale}
                       </p>
                     )}

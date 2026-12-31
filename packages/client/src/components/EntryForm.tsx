@@ -146,23 +146,30 @@ export default function EntryForm({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-brand-dark/80 backdrop-blur-sm">
-      <div className="absolute inset-0 cursor-default" onClick={onClose}></div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
+      <div className="absolute inset-0" onClick={onClose} />
 
-      <div className="glass-card w-full max-w-lg relative z-10 flex flex-col max-h-[90vh] shadow-2xl border-brand-border/60 animate-in fade-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between p-5 border-b border-brand-border/40">
-          <h2 className="text-base font-bold text-brand-textMain">
-            {entry ? 'Edit Saved Knowledge' : 'Save New Knowledge'}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="entry-form-title"
+        className="panel relative z-10 flex max-h-[90vh] w-full max-w-lg flex-col border-line-strong shadow-float"
+      >
+        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+          <h2 id="entry-form-title" className="text-base font-medium text-ink">
+            {entry ? 'Edit entry' : 'New entry'}
           </h2>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-brand-border/40 text-brand-textMuted hover:text-brand-textMain transition-all"
+            aria-label="Close form"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 ease-ui hover:bg-raised hover:text-ink"
           >
-            <X size={18} />
+            <X size={16} strokeWidth={1.5} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 space-y-5 overflow-y-auto p-6">
           <EntryFieldsSection
             title={title}
             type={type}
@@ -197,27 +204,28 @@ export default function EntryForm({
           />
         </form>
 
-        <div className="p-5 border-t border-brand-border/40 bg-brand-card/25 space-y-3">
+        <div className="space-y-3 border-t border-line bg-sidebar/60 px-6 py-4">
           {error && (
-            <div role="alert" className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-400 font-medium">
+            <div role="alert" className="rounded-lg border border-danger/30 bg-danger-soft p-3 text-xs text-danger">
               {error}
             </div>
           )}
-          <div className="flex items-center justify-end gap-3">
+          <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 border border-brand-border text-sm text-brand-textMuted hover:text-brand-textMain hover:bg-brand-card rounded-xl font-semibold transition-all select-none"
+              className="btn-secondary min-h-[40px]"
             >
               Cancel
             </button>
             <button
+              type="button"
               onClick={handleSubmit}
               disabled={checkingDuplicate || isSaving}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:pointer-events-none text-sm text-white font-semibold rounded-xl shadow-lg shadow-indigo-600/10 hover:shadow-indigo-600/20 hover:scale-[1.01] transition-all select-none flex items-center gap-1.5"
+              className="btn-primary min-h-[40px]"
             >
-              {(checkingDuplicate || isSaving) && <Loader2 size={14} className="animate-spin text-white" />}
-              <span>{isSaving ? 'Saving...' : entry ? 'Save Changes' : checkingDuplicate ? 'Checking duplicates...' : 'Save Entry'}</span>
+              {(checkingDuplicate || isSaving) && <Loader2 size={14} strokeWidth={1.5} className="animate-spin" />}
+              <span>{isSaving ? 'Saving...' : entry ? 'Save changes' : checkingDuplicate ? 'Checking duplicates...' : 'Save entry'}</span>
             </button>
           </div>
         </div>

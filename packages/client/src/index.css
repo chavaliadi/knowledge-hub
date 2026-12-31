@@ -2,45 +2,103 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: dark;
+  --color-canvas: #161614;
+  --color-sidebar: #111110;
+  --color-surface: #1d1d1b;
+  --color-raised: #262623;
+  --color-code: #10100e;
+  --color-line: rgba(237, 236, 230, 0.09);
+  --color-line-strong: rgba(237, 236, 230, 0.16);
+  --color-ink: #edece6;
+  --color-ink-secondary: #b2afa6;
+  --color-ink-muted: #918e85;
+  --color-accent: #d4a359;
+  --color-accent-hover: #e0b36c;
+  --color-accent-text: #e0b36c;
+  --color-accent-ink: #141412;
+  --color-accent-soft: rgba(212, 163, 89, 0.12);
+  --color-danger: #e56b6f;
+  --color-danger-soft: rgba(229, 107, 111, 0.12);
+  --color-success: #5ec28f;
+  --color-success-soft: rgba(94, 194, 143, 0.12);
+  --color-entry-note: #7ba4e0;
+  --color-entry-bookmark: #5ec28f;
+  --color-entry-snippet: #e0b36c;
+  --color-entry-idea: #b79ce6;
+  --color-entry-resource: #e08fa4;
+}
+
 @layer base {
   body {
-    @apply bg-brand-dark text-brand-textMain font-sans;
-    background-image: 
-      radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.05) 0px, transparent 50%),
-      radial-gradient(at 100% 0%, rgba(139, 92, 246, 0.05) 0px, transparent 50%),
-      radial-gradient(at 50% 100%, rgba(16, 185, 129, 0.02) 0px, transparent 50%);
+    @apply bg-canvas text-ink font-sans;
   }
 
-  /* Custom glassmorphism card effect */
-  .glass-card {
-    @apply bg-brand-card border border-brand-border rounded-xl shadow-lg;
-    backdrop-filter: blur(12px);
+  ::selection {
+    background-color: rgba(212, 163, 89, 0.28);
+    color: var(--color-ink);
   }
 
-  /* Modern custom scrollbar */
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--color-accent-text);
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(237, 236, 230, 0.16) transparent;
+  }
+
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
+
   ::-webkit-scrollbar-track {
-    @apply bg-brand-dark;
+    background: transparent;
   }
+
   ::-webkit-scrollbar-thumb {
-    @apply bg-brand-border rounded-full hover:bg-brand-textMuted/50 transition-colors;
+    background-color: rgba(237, 236, 230, 0.14);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(237, 236, 230, 0.24);
   }
 }
 
-/* Animations for entries hover and form transitions */
-.entry-card-transition {
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+@layer components {
+  .panel {
+    @apply bg-surface border border-line rounded-xl;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-ink transition-colors duration-150 ease-ui hover:bg-accent-hover disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-secondary transition-colors duration-150 ease-ui hover:border-line-strong hover:bg-raised hover:text-ink disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .input-control {
+    @apply block w-full rounded-lg border border-line bg-code px-3 py-2 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 ease-ui hover:border-line-strong focus:border-accent-text focus:outline-none;
+  }
 }
 
-.entry-card-transition:hover {
-  transform: translateY(-2px);
-  @apply border-brand-accent/50 shadow-brand-accent/5;
-}
-
-/* Text glow for premium stats */
-.glow-text {
-  text-shadow: 0 0 20px rgba(99, 102, 241, 0.35);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
