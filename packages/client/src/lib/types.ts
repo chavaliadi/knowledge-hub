@@ -39,6 +39,12 @@ export type Entry = {
   similarity?: number;
   summary?: string | null;
   ai_tags?: string[] | null;
+  source_content?: string | null;
+  source_hash?: string | null;
+  source_fetched_at?: string | null;
+  source_status?: 'ok' | 'partial' | 'failed' | null;
+  source_error?: string | null;
+  source_truncated?: boolean;
   created_at: string;
   updated_at: string;
 };

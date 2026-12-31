@@ -5,6 +5,12 @@ import type { createEntryBodySchema, updateEntryBodySchema } from '../schemas/en
 import type { AttachmentRow, EntryUpdatePayload, FormattedEntry } from '../../types/db';
 import { generateEntryAiMetadata, rebuildEntryDerivedData } from './entryAiPipeline';
 import {
+  ingestUrl as defaultIngestUrl,
+  isIngestableType,
+  isUrlIngestEnabled as defaultIsUrlIngestEnabled,
+  type IngestSourceFields,
+} from '../ingest/ingestUrl';
+import {
   extractAttachmentsText,
   insertEntryAttachments,
   removeStoragePaths,
@@ -23,10 +29,18 @@ export interface ServiceResult<T> {
   error?: string;
 }
 
+export interface EntryWriteDeps {
+  ingestUrl?: (url: string) => Promise<IngestSourceFields>;
+  isUrlIngestEnabled?: () => boolean;
+  generateAiMetadata?: typeof generateEntryAiMetadata;
+  rebuildDerivedData?: typeof rebuildEntryDerivedData;
+}
+
 export async function createEntry(
   supabase: SupabaseClient,
   userId: string,
-  body: CreateEntryBody
+  body: CreateEntryBody,
+  deps: EntryWriteDeps = {}
 ): Promise<ServiceResult<FormattedEntry>> {
   const { title, content, type, url, tag_ids, collection_id, is_pinned, attachments } = body;
   const incomingAttachments: AttachmentInput[] = Array.isArray(attachments) ? attachments : [];
@@ -34,8 +48,19 @@ export async function createEntry(
   const cleanup = () =>
     removeStoragePaths(supabase, uploadedPaths, 'Failed to clean up uploaded storage files on rollback');
 
+  const ingestEnabled = (deps.isUrlIngestEnabled ?? defaultIsUrlIngestEnabled)();
+  const ingestFn = deps.ingestUrl ?? defaultIngestUrl;
+  const genAi = deps.generateAiMetadata ?? generateEntryAiMetadata;
+  const rebuildDerived = deps.rebuildDerivedData ?? rebuildEntryDerivedData;
+
+  const trimmedUrl = url?.trim() || '';
+  const sourceFields: IngestSourceFields | null =
+    ingestEnabled && isIngestableType(type) && trimmedUrl
+      ? await ingestFn(trimmedUrl)
+      : null;
+
   const attachmentsText = await extractAttachmentsText(supabase, incomingAttachments);
-  const ai = await generateEntryAiMetadata(title, type, content ?? null, attachmentsText, {
+  const ai = await genAi(title, type, content ?? null, attachmentsText, {
     phase: 'create',
   });
 
@@ -54,6 +79,7 @@ export async function createEntry(
       summary: ai.aiSummary ?? null,
       ai_tags: ai.aiTags ?? null,
       domains: ai.entryDomains ?? null,
+      ...(sourceFields ? sourceFields : {}),
     })
     .select()
     .single();
@@ -86,7 +112,7 @@ export async function createEntry(
     }
   }
 
-  await rebuildEntryDerivedData(
+  await rebuildDerived(
     supabase,
     newEntry.id,
     userId,
@@ -94,7 +120,8 @@ export async function createEntry(
     type,
     content || null,
     attachmentsText,
-    'create'
+    'create',
+    sourceFields?.source_content ?? null
   );
 
   const { entry: fullEntry, error: fetchError } = await fetchFormattedEntryById(supabase, newEntry.id);
@@ -108,9 +135,15 @@ export async function updateEntry(
   supabase: SupabaseClient,
   userId: string,
   entryId: string,
-  body: UpdateEntryBody
+  body: UpdateEntryBody,
+  deps: EntryWriteDeps = {}
 ): Promise<ServiceResult<FormattedEntry>> {
   const { title, content, type, url, tag_ids, is_favorite, collection_id, is_pinned, attachments } = body;
+
+  const ingestEnabled = (deps.isUrlIngestEnabled ?? defaultIsUrlIngestEnabled)();
+  const ingestFn = deps.ingestUrl ?? defaultIngestUrl;
+  const genAi = deps.generateAiMetadata ?? generateEntryAiMetadata;
+  const rebuildDerived = deps.rebuildDerivedData ?? rebuildEntryDerivedData;
 
   let ai: Awaited<ReturnType<typeof generateEntryAiMetadata>> = {};
   let shouldRebuild = false;
@@ -118,11 +151,19 @@ export async function updateEntry(
   let finalType = '';
   let finalContent: string | null = null;
   let finalAttachmentsText = '';
+  let finalSourceContent: string | null = null;
+  let sourceUpdate: Partial<EntryUpdatePayload> = {};
 
-  if (title !== undefined || type !== undefined || content !== undefined || attachments !== undefined) {
+  if (
+    title !== undefined ||
+    type !== undefined ||
+    content !== undefined ||
+    attachments !== undefined ||
+    url !== undefined
+  ) {
     const { data: existingEntry } = await supabase
       .from('entries')
-      .select('title, type, content, attachments(*)')
+      .select('title, type, content, url, source_content, attachments(*)')
       .eq('id', entryId)
       .eq('user_id', userId)
       .maybeSingle();
@@ -132,18 +173,50 @@ export async function updateEntry(
       finalType = type !== undefined ? String(type) : existingEntry.type;
       finalContent =
         content !== undefined ? (content ? String(content) : null) : existingEntry.content;
-      const finalAttachments =
-        attachments !== undefined ? attachments : existingEntry.attachments || [];
-      finalAttachmentsText = await extractAttachmentsText(supabase, finalAttachments);
-      shouldRebuild = true;
-      ai = await generateEntryAiMetadata(finalTitle, finalType, finalContent, finalAttachmentsText, {
-        entryId,
-        phase: 'update',
-      });
+      finalSourceContent = existingEntry.source_content ?? null;
+
+      const prevUrl = existingEntry.url ? String(existingEntry.url).trim() : '';
+      const nextUrl = url !== undefined ? (url ? String(url).trim() : '') : prevUrl;
+      const urlChanged = url !== undefined && nextUrl !== prevUrl;
+
+      if (urlChanged) {
+        if (!nextUrl) {
+          finalSourceContent = null;
+          sourceUpdate = {
+            source_content: null,
+            source_hash: null,
+            source_fetched_at: null,
+            source_status: null,
+            source_error: null,
+            source_truncated: false,
+          };
+        } else if (ingestEnabled && isIngestableType(finalType)) {
+          const ingested = await ingestFn(nextUrl);
+          sourceUpdate = ingested;
+          finalSourceContent = ingested.source_content;
+        }
+      }
+
+      if (
+        title !== undefined ||
+        type !== undefined ||
+        content !== undefined ||
+        attachments !== undefined ||
+        urlChanged
+      ) {
+        const finalAttachments =
+          attachments !== undefined ? attachments : existingEntry.attachments || [];
+        finalAttachmentsText = await extractAttachmentsText(supabase, finalAttachments);
+        shouldRebuild = true;
+        ai = await genAi(finalTitle, finalType, finalContent, finalAttachmentsText, {
+          entryId,
+          phase: 'update',
+        });
+      }
     }
   }
 
-  const updateData: EntryUpdatePayload = { updated_at: new Date().toISOString() };
+  const updateData: EntryUpdatePayload = { updated_at: new Date().toISOString(), ...sourceUpdate };
   if (title !== undefined) updateData.title = title;
   if (content !== undefined) updateData.content = content || null;
   if (type !== undefined) updateData.type = type;
@@ -182,7 +255,7 @@ export async function updateEntry(
   }
 
   if (shouldRebuild) {
-    await rebuildEntryDerivedData(
+    await rebuildDerived(
       supabase,
       entryId,
       userId,
@@ -190,7 +263,8 @@ export async function updateEntry(
       finalType,
       finalContent,
       finalAttachmentsText,
-      'update'
+      'update',
+      finalSourceContent
     );
   }
 

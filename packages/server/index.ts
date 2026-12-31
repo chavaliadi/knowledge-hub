@@ -24,6 +24,7 @@ function parsePositiveIntEnv(name: string, fallback: number): number {
 const RATE_LIMIT_WINDOW_MS = parsePositiveIntEnv("RATE_LIMIT_WINDOW_MS", 15 * 60 * 1000);
 const RATE_LIMIT_MAX = parsePositiveIntEnv("RATE_LIMIT_MAX", 300);
 const RATE_LIMIT_WRITE_MAX = parsePositiveIntEnv("RATE_LIMIT_WRITE_MAX", 30);
+const RATE_LIMIT_REFETCH_MAX = parsePositiveIntEnv("RATE_LIMIT_REFETCH_MAX", 10);
 
 const generalLimiter = rateLimit({
   windowMs: RATE_LIMIT_WINDOW_MS,
@@ -44,6 +45,17 @@ const strictLimiter = rateLimit({
   handler: (req, res) => {
     logger.warn("Rate limit exceeded", { scope: "write_or_chat", path: req.path });
     res.status(429).json(formatApiError("Too many write or chat requests, please try again later."));
+  },
+});
+
+const refetchLimiter = rateLimit({
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  limit: RATE_LIMIT_REFETCH_MAX,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  handler: (req, res) => {
+    logger.warn("Rate limit exceeded", { scope: "refetch", path: req.path });
+    res.status(429).json(formatApiError("Too many re-fetch requests, please try again later."));
   },
 });
 
@@ -71,8 +83,12 @@ app.get('/', (_req, res) => {
 // Mount protected API routes (stricter limits on POST/PUT /entries and POST /chat)
 app.use(
   '/entries',
-  (req, res, next) =>
-    req.method === 'POST' || req.method === 'PUT' ? strictLimiter(req, res, next) : next(),
+  (req, res, next) => {
+    if (req.method === 'POST' && /^\/[^/]+\/refetch\/?$/.test(req.path)) {
+      return refetchLimiter(req, res, next);
+    }
+    return req.method === 'POST' || req.method === 'PUT' ? strictLimiter(req, res, next) : next();
+  },
   authMiddleware,
   entriesRouter
 );

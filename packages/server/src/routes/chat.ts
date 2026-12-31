@@ -10,7 +10,7 @@ import {
   waitForReranker,
 } from '../lib/reranker';
 import { selectTopChunks } from '../lib/rerankSelection';
-import { ragChatPromptTemplate } from '../lib/prompts';
+import { buildRagContext, ragChatPromptTemplate } from '../lib/prompts';
 import { formatSseData, sendSseError } from '../lib/sse';
 import { validate } from '../middleware/validate';
 import { chatBodySchema } from '../lib/schemas/chat';
@@ -206,16 +206,8 @@ router.post('/', validate({ body: chatBodySchema }), async (req: AuthenticatedRe
     }));
     res.write(formatSseData({ citations }));
 
-    // 4. Construct RAG context prompt using chunk level sources
-    let formattedContext = '';
-    if (topCandidates.length > 0) {
-      formattedContext = topCandidates.map((cand) => {
-        const citationIndex = uniqueParentEntries.findIndex(e => e.id === cand.entry_id) + 1;
-        return `[Source #${citationIndex}]\nTitle: ${cand.title}\nType: ${cand.type}\nContent: ${cand.content}\n${cand.url ? `URL: ${cand.url}` : ''}`;
-      }).join('\n\n');
-    } else {
-      formattedContext = 'No relevant notes or bookmarks were found in the database matching this query.';
-    }
+    // 4. Construct RAG context prompt with untrusted-data delimiters
+    const formattedContext = buildRagContext(topCandidates, uniqueParentEntries);
 
     // Format system prompt using LangChain ChatPromptTemplate
     const formattedPromptMessages = await ragChatPromptTemplate.formatMessages({

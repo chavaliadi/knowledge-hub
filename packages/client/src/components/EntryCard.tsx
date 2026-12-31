@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Entry } from '../lib/types';
-import { FileText, Bookmark, Code, Lightbulb, Globe, Star, Edit, Trash2, ExternalLink, Pin, Folder, Paperclip, Sparkles } from 'lucide-react';
+import { FileText, Bookmark, Code, Lightbulb, Globe, Star, Edit, Trash2, ExternalLink, Pin, Folder, Paperclip, Sparkles, AlertCircle } from 'lucide-react';
 import TagBadge from './TagBadge';
 import { supabase } from '../lib/supabase';
 import { safeUrl } from '../lib/safeUrl';
@@ -115,6 +115,16 @@ export default function EntryCard({
             >
               <span>{Math.round(entry.similarity * 100)}% match</span>
             </div>
+          )}
+
+          {entry.source_status === 'failed' && (
+            <span
+              className="inline-flex items-center text-danger"
+              title="Couldn't fetch page text"
+              aria-label="Page fetch failed"
+            >
+              <AlertCircle size={14} strokeWidth={1.5} />
+            </span>
           )}
         </div>
 
